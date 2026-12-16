@@ -206,8 +206,12 @@
 
       // Matrix drops
       this.matDrops = Array.from({ length: w }, () => ({ y: Math.random() * h, sp: 4 + Math.random() * 7, len: 4 + ((Math.random() * 6) | 0) }));
-      // Stars
-      this.stars = Array.from({ length: 34 }, () => ({ x: Math.random() * w, y: Math.random() * h, z: 0.2 + Math.random() * 0.8, ph: Math.random() * 6.28 }));
+      // Stars (multicolor)
+      this.stars = Array.from({ length: 34 }, () => ({ x: Math.random() * w, y: Math.random() * h, z: 0.25 + Math.random() * 0.75, ph: Math.random() * 6.28, hue: Math.random() }));
+      // Smooth Fire2012 heat grid & fireworks trail buffer
+      this.fireHeat = Array.from({ length: h }, () => new Uint8Array(w));
+      this.fireLastMs = 0;
+      this.fwTrail = new Uint8Array(w * h * 3);
       // Fireflies
       this.flies = Array.from({ length: 14 }, () => ({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2, ph: Math.random() * 6.28 }));
       // Interactive particles
@@ -263,11 +267,19 @@
       if (this.radarObjs.length > 5) this.radarObjs.shift();
     }
 
+    _haptic(kind) {
+      if (this.onGameHaptic) {
+        try { this.onGameHaptic(kind); } catch (e) {}
+      }
+    }
+
     _initGames() {
+      this.gameSpeed = 1.0;
+      this.onGameHaptic = null;
       this.game = {
-        active: 'snake',
+        active: 'breakout',
         score: 0,
-        best: { snake: 0, tetris: 0, breakout: 0 },
+        best: { breakout: 0, snake: 0, pong: 0, shooter: 0, dodge: 0, catcher: 0 },
         over: false,
         lastTick: 0,
         // Snake
@@ -275,15 +287,41 @@
         dir: { x: 1, y: 0 },
         nextDir: { x: 1, y: 0 },
         food: { x: 12, y: 8 },
-        // Tetris
-        tBoard: Array.from({ length: this.h }, () => Array(this.w).fill(null)),
-        tPiece: null,
         // Breakout
         bPadX: 6,
-        bBall: { x: 8, y: 11, vx: 0.35, vy: -0.35 },
-        bBricks: []
+        bBall: { x: 8, y: 11, vx: 0.30, vy: -0.34 },
+        bBricks: [],
+        // Pong
+        pPadX: 6,
+        pAiX: 6,
+        pBall: { x: 8, y: 8, vx: 0.28, vy: 0.30 },
+        pTrail: [],
+        // Space Shooter (auto-fire)
+        shX: 8,
+        shBullets: [],
+        shEnemies: [],
+        shDir: 1,
+        shFireTick: 0,
+        shMoveTick: 0,
+        shWave: 1,
+        // Meteor Dodge (360° analog flight)
+        dgX: 8,
+        dgY: 13,
+        dgStickX: 0,
+        dgStickY: 0,
+        dgLastPx: 8,
+        dgLastPy: 13,
+        dgRocks: [],
+        dgStars: [],
+        dgSpawnTick: 0,
+        dgScoreTick: 0,
+        // Star Catcher
+        ctX: 6,
+        ctItems: [],
+        ctLives: 3,
+        ctSpawnTick: 0
       };
-      this.resetGame('snake');
+      this.resetGame('breakout');
     }
 
     resetGame(kind) {
@@ -291,7 +329,8 @@
       g.active = kind || g.active;
       g.score = 0;
       g.over = false;
-      g.lastTick = performance.now();
+      const now = performance.now();
+      g.lastTick = now;
       const w = this.w, h = this.h;
       if (g.active === 'snake') {
         const cx = (w / 2) | 0, cy = (h / 2) | 0;
@@ -299,17 +338,54 @@
         g.dir = { x: 1, y: 0 };
         g.nextDir = { x: 1, y: 0 };
         this._spawnFood();
-      } else if (g.active === 'tetris') {
-        g.tBoard = Array.from({ length: h }, () => Array(w).fill(null));
-        this._spawnPlayerTetro();
       } else if (g.active === 'breakout') {
         g.bPadX = ((w - 4) / 2) | 0;
-        g.bBall = { x: w / 2, y: h - 4, vx: 0.32, vy: -0.35 };
+        g.bBall = { x: w / 2, y: h - 3.5, vx: (Math.random() > 0.5 ? 1 : -1) * 0.28, vy: -0.34 };
         g.bBricks = [];
         for (let y = 1; y < Math.min(6, h - 6); y++) {
           for (let x = 1; x < w - 1; x++) {
             g.bBricks.push({ x, y, c: hsvToRgb((y * 0.16 + x * 0.02) % 1, 0.9, 1) });
           }
+        }
+      } else if (g.active === 'pong') {
+        g.pPadX = ((w - 4) / 2) | 0;
+        g.pAiX = ((w - 4) / 2) | 0;
+        g.pBall = { x: w / 2, y: h / 2, vx: (Math.random() > 0.5 ? 1 : -1) * 0.26, vy: 0.30 };
+        g.pTrail = [];
+      } else if (g.active === 'shooter') {
+        g.shX = (w / 2) | 0;
+        g.shBullets = [];
+        g.shDir = 1;
+        g.shWave = 1;
+        g.shFireTick = now;
+        g.shMoveTick = now;
+        this._spawnShooterWave();
+      } else if (g.active === 'dodge') {
+        g.dgX = (w / 2) | 0;
+        g.dgY = h - 3;
+        g.dgStickX = 0;
+        g.dgStickY = 0;
+        g.dgLastPx = g.dgX;
+        g.dgLastPy = g.dgY;
+        g.dgRocks = [];
+        g.dgStars = [];
+        g.dgSpawnTick = now;
+        g.dgScoreTick = now;
+      } else if (g.active === 'catcher') {
+        g.ctX = ((w - 4) / 2) | 0;
+        g.ctItems = [];
+        g.ctLives = 3;
+        g.ctSpawnTick = now;
+      }
+    }
+
+    _spawnShooterWave() {
+      const g = this.game, w = this.w;
+      g.shEnemies = [];
+      const rows = Math.min(4, 2 + ((g.shWave - 1) % 3));
+      for (let y = 1; y <= rows; y++) {
+        for (let x = 2; x < w - 2; x += 2) {
+          g.shEnemies.push({ x, y, c: hsvToRgb((y * 0.22 + g.shWave * 0.13) % 1, 0.95, 1) });
         }
       }
     }
@@ -326,15 +402,6 @@
       }
     }
 
-    _spawnPlayerTetro() {
-      const g = this.game;
-      const tpl = TETRO[(Math.random() * TETRO.length) | 0];
-      g.tPiece = { s: tpl.s.map(r => r.slice()), c: tpl.c, x: ((this.w - tpl.s[0].length) / 2) | 0, y: 0 };
-      if (!this._tetroFits(g.tBoard, g.tPiece.s, g.tPiece.x, g.tPiece.y)) {
-        g.over = true;
-      }
-    }
-
     _tetroFits(board, shape, px, py) {
       for (let y = 0; y < shape.length; y++) {
         for (let x = 0; x < shape[0].length; x++) {
@@ -347,27 +414,81 @@
       return true;
     }
 
+    setGameStick(nx, ny) {
+      const g = this.game, w = this.w, h = this.h;
+      nx = clamp(nx, -1, 1);
+      ny = clamp(ny, -1, 1);
+      if (g.active === 'dodge') {
+        const mag = Math.hypot(nx, ny);
+        if (mag < 0.14) { g.dgStickX = 0; g.dgStickY = 0; }
+        else { g.dgStickX = nx; g.dgStickY = ny; }
+        return;
+      }
+      if (g.over) return;
+      if (g.active === 'breakout') {
+        const target = clamp(Math.round(((nx + 1) * 0.5) * (w - 4)), 0, w - 4);
+        if (target !== g.bPadX) { g.bPadX = target; this._haptic('tick'); }
+      } else if (g.active === 'pong') {
+        const target = clamp(Math.round(((nx + 1) * 0.5) * (w - 4)), 0, w - 4);
+        if (target !== g.pPadX) { g.pPadX = target; this._haptic('tick'); }
+      } else if (g.active === 'shooter') {
+        const target = clamp(Math.round(((nx + 1) * 0.5) * (w - 3)) + 1, 1, w - 2);
+        if (target !== g.shX) { g.shX = target; this._haptic('tick'); }
+      } else if (g.active === 'catcher') {
+        const target = clamp(Math.round(((nx + 1) * 0.5) * (w - 4)), 0, w - 4);
+        if (target !== g.ctX) { g.ctX = target; this._haptic('tick'); }
+      } else if (g.active === 'snake') {
+        const mag = Math.hypot(nx, ny);
+        if (mag < 0.20) return;
+        // 8-direction continuous steering (including diagonals!) — slide around the circle freely without returning to center
+        const ang = Math.atan2(ny, nx); // -PI..PI, 0 = right, PI/2 = down
+        const sector = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8;
+        const DIRS8 = [
+          { x: 1, y: 0 },   // 0: right
+          { x: 1, y: 1 },   // 1: down-right
+          { x: 0, y: 1 },   // 2: down
+          { x: -1, y: 1 },  // 3: down-left
+          { x: -1, y: 0 },  // 4: left
+          { x: -1, y: -1 }, // 5: up-left
+          { x: 0, y: -1 },  // 6: up
+          { x: 1, y: -1 }   // 7: up-right
+        ];
+        const nd = DIRS8[sector];
+        // Prevent instant 180-degree reversal into own neck
+        if (nd.x === -g.dir.x && nd.y === -g.dir.y) return;
+        if (nd.x !== g.nextDir.x || nd.y !== g.nextDir.y) {
+          g.nextDir = nd;
+          this._haptic('tick');
+        }
+      }
+    }
+
     gameAction(action) {
       const g = this.game;
-      if (action === 'restart') { this.resetGame(g.active); return; }
-      if (g.over) { this.resetGame(g.active); return; }
+      if (action === 'restart') { this.resetGame(g.active); this._haptic('hit'); return; }
+      if (g.over) { this.resetGame(g.active); this._haptic('hit'); return; }
       if (g.active === 'snake') {
-        if (action === 'up' && g.dir.y !== 1) g.nextDir = { x: 0, y: -1 };
-        if (action === 'down' && g.dir.y !== -1) g.nextDir = { x: 0, y: 1 };
-        if (action === 'left' && g.dir.x !== 1) g.nextDir = { x: -1, y: 0 };
-        if (action === 'right' && g.dir.x !== -1) g.nextDir = { x: 1, y: 0 };
-      } else if (g.active === 'tetris' && g.tPiece) {
-        const p = g.tPiece;
-        if (action === 'left' && this._tetroFits(g.tBoard, p.s, p.x - 1, p.y)) p.x--;
-        if (action === 'right' && this._tetroFits(g.tBoard, p.s, p.x + 1, p.y)) p.x++;
-        if (action === 'down' && this._tetroFits(g.tBoard, p.s, p.x, p.y + 1)) p.y++;
-        if (action === 'up' || action === 'action') {
-          const r = rotMat(p.s);
-          if (this._tetroFits(g.tBoard, r, p.x, p.y)) p.s = r;
-        }
+        if (action === 'up' && g.dir.y !== 1) { g.nextDir = { x: 0, y: -1 }; this._haptic('tick'); }
+        if (action === 'down' && g.dir.y !== -1) { g.nextDir = { x: 0, y: 1 }; this._haptic('tick'); }
+        if (action === 'left' && g.dir.x !== 1) { g.nextDir = { x: -1, y: 0 }; this._haptic('tick'); }
+        if (action === 'right' && g.dir.x !== -1) { g.nextDir = { x: 1, y: 0 }; this._haptic('tick'); }
       } else if (g.active === 'breakout') {
-        if (action === 'left') g.bPadX = Math.max(0, g.bPadX - 2);
-        if (action === 'right') g.bPadX = Math.min(this.w - 4, g.bPadX + 2);
+        if (action === 'left') g.bPadX = Math.max(0, g.bPadX - 1);
+        if (action === 'right') g.bPadX = Math.min(this.w - 4, g.bPadX + 1);
+      } else if (g.active === 'pong') {
+        if (action === 'left') g.pPadX = Math.max(0, g.pPadX - 1);
+        if (action === 'right') g.pPadX = Math.min(this.w - 4, g.pPadX + 1);
+      } else if (g.active === 'shooter') {
+        if (action === 'left') g.shX = Math.max(1, g.shX - 1);
+        if (action === 'right') g.shX = Math.min(this.w - 2, g.shX + 1);
+      } else if (g.active === 'catcher') {
+        if (action === 'left') g.ctX = Math.max(0, g.ctX - 1);
+        if (action === 'right') g.ctX = Math.min(this.w - 4, g.ctX + 1);
+      } else if (g.active === 'dodge') {
+        if (action === 'left') g.dgX = Math.max(1, g.dgX - 1);
+        if (action === 'right') g.dgX = Math.min(this.w - 2, g.dgX + 1);
+        if (action === 'up') g.dgY = Math.max(4, g.dgY - 1);
+        if (action === 'down') g.dgY = Math.min(this.h - 2, g.dgY + 1);
       }
     }
 
@@ -650,82 +771,302 @@
 
     _renderGame(buf, now) {
       const g = this.game, w = this.w, h = this.h;
+      const spd = clamp(this.gameSpeed || 1.0, 0.35, 2.2);
+
       if (g.active === 'snake') {
-        if (!g.over && now - g.lastTick > 160) {
+        if (!g.over && now - g.lastTick > 185 / spd) {
           g.lastTick = now;
           g.dir = g.nextDir;
           const head = { x: (g.snake[0].x + g.dir.x + w) % w, y: (g.snake[0].y + g.dir.y + h) % h };
           if (g.snake.some(s => s.x === head.x && s.y === head.y)) {
             g.over = true;
+            this._haptic('over');
           } else {
             g.snake.unshift(head);
             if (head.x === g.food.x && head.y === g.food.y) {
               g.score += 10;
-              g.best.snake = Math.max(g.best.snake, g.score);
+              g.best.snake = Math.max(g.best.snake || 0, g.score);
               this._spawnFood();
+              this._haptic('hit');
             } else {
               g.snake.pop();
+              this._haptic('step');
             }
           }
         }
-        this._put(buf, g.food.x, g.food.y, 255, 50, 60);
+        const pulse = 0.75 + 0.25 * Math.sin(now * 0.01);
+        this._put(buf, g.food.x, g.food.y, 255 * pulse, 45 * pulse, 60 * pulse);
         g.snake.forEach((s, idx) => {
-          this._put(buf, s.x, s.y, idx === 0 ? 120 : 30, idx === 0 ? 255 : 210, idx === 0 ? 120 : 60);
+          const fade = Math.max(0.45, 1 - idx / Math.max(12, g.snake.length));
+          this._put(buf, s.x, s.y, idx === 0 ? 140 : (25 * fade), idx === 0 ? 255 : (215 * fade), idx === 0 ? 120 : (65 * fade));
         });
-      } else if (g.active === 'tetris') {
-        if (!g.over && now - g.lastTick > 360 && g.tPiece) {
-          g.lastTick = now;
-          const p = g.tPiece;
-          if (this._tetroFits(g.tBoard, p.s, p.x, p.y + 1)) {
-            p.y++;
-          } else {
-            for (let y = 0; y < p.s.length; y++) {
-              for (let x = 0; x < p.s[0].length; x++) {
-                if (p.s[y][x] && p.y + y >= 0) g.tBoard[p.y + y][p.x + x] = p.c;
-              }
-            }
-            for (let y = h - 1; y >= 0; y--) {
-              if (g.tBoard[y].every(Boolean)) {
-                g.tBoard.splice(y, 1);
-                g.tBoard.unshift(Array(w).fill(null));
-                g.score += 100;
-                g.best.tetris = Math.max(g.best.tetris, g.score);
-                y++;
-              }
-            }
-            this._spawnPlayerTetro();
-          }
-        }
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (g.tBoard[y][x]) this._put(buf, x, y, ...g.tBoard[y][x]);
-        if (g.tPiece) {
-          const p = g.tPiece;
-          for (let y = 0; y < p.s.length; y++) for (let x = 0; x < p.s[0].length; x++) if (p.s[y][x]) this._put(buf, p.x + x, p.y + y, ...p.c);
-        }
+
       } else if (g.active === 'breakout') {
-        if (!g.over && now - g.lastTick > 45) {
+        if (!g.over && now - g.lastTick > 56 / spd) {
           g.lastTick = now;
           const b = g.bBall;
           b.x += b.vx; b.y += b.vy;
-          if (b.x <= 0 || b.x >= w - 1) { b.vx = -b.vx; b.x = clamp(b.x, 0, w - 1); }
-          if (b.y <= 0) { b.vy = Math.abs(b.vy); b.y = 0; }
-          if (b.y >= h - 2 && b.x >= g.bPadX - 0.5 && b.x <= g.bPadX + 3.5 && b.vy > 0) {
+          if (b.x <= 0 || b.x >= w - 1) { b.vx = -b.vx; b.x = clamp(b.x, 0, w - 1); this._haptic('step'); }
+          if (b.y <= 0) { b.vy = Math.abs(b.vy); b.y = 0; this._haptic('step'); }
+          if (b.y >= h - 2 && b.x >= g.bPadX - 0.6 && b.x <= g.bPadX + 3.6 && b.vy > 0) {
             b.vy = -Math.abs(b.vy);
-            b.vx = clamp((b.x - (g.bPadX + 1.5)) * 0.22, -0.5, 0.5);
+            b.vx = clamp((b.x - (g.bPadX + 1.5)) * 0.22, -0.48, 0.48);
+            this._haptic('hit');
           }
-          if (b.y >= h) g.over = true;
+          if (b.y >= h) { g.over = true; this._haptic('over'); }
           const bx = Math.round(b.x), by = Math.round(b.y);
           const hitIdx = g.bBricks.findIndex(br => br.x === bx && br.y === by);
           if (hitIdx >= 0) {
             g.bBricks.splice(hitIdx, 1);
             b.vy = -b.vy;
             g.score += 10;
-            g.best.breakout = Math.max(g.best.breakout, g.score);
-            if (!g.bBricks.length) this.resetGame('breakout');
+            g.best.breakout = Math.max(g.best.breakout || 0, g.score);
+            if (!g.bBricks.length) {
+              this._haptic('bonus');
+              const keepScore = g.score;
+              this.resetGame('breakout');
+              g.score = keepScore + 50;
+              g.best.breakout = Math.max(g.best.breakout || 0, g.score);
+            } else {
+              this._haptic('hit');
+            }
           }
         }
         g.bBricks.forEach(br => this._put(buf, br.x, br.y, ...br.c));
-        for (let i = 0; i < 4; i++) this._put(buf, g.bPadX + i, h - 1, 56, 189, 248);
+        for (let i = 0; i < 4; i++) this._put(buf, g.bPadX + i, h - 1, i === 0 || i === 3 ? 30 : 80, 189, 255);
         this._put(buf, Math.round(g.bBall.x), Math.round(g.bBall.y), 255, 255, 255);
+
+      } else if (g.active === 'pong') {
+        if (!g.over && now - g.lastTick > 56 / spd) {
+          g.lastTick = now;
+          const b = g.pBall;
+          g.pTrail.push({ x: Math.round(b.x), y: Math.round(b.y) });
+          if (g.pTrail.length > 3) g.pTrail.shift();
+          b.x += b.vx; b.y += b.vy;
+          if (b.x <= 0 || b.x >= w - 1) { b.vx = -b.vx; b.x = clamp(b.x, 0, w - 1); this._haptic('step'); }
+          // AI top paddle tracks ball with slight delay
+          if (b.vy < 0 && Math.random() < 0.72) {
+            const aiCenter = g.pAiX + 1.5;
+            if (b.x < aiCenter - 0.5 && g.pAiX > 0) g.pAiX--;
+            else if (b.x > aiCenter + 0.5 && g.pAiX < w - 4) g.pAiX++;
+          }
+          // Player bottom paddle
+          if (b.y >= h - 2 && b.x >= g.pPadX - 0.6 && b.x <= g.pPadX + 3.6 && b.vy > 0) {
+            b.vy = -Math.min(0.48, Math.abs(b.vy) * 1.03);
+            b.vx = clamp((b.x - (g.pPadX + 1.5)) * 0.24, -0.5, 0.5);
+            g.score += 5;
+            g.best.pong = Math.max(g.best.pong || 0, g.score);
+            this._haptic('hit');
+          }
+          // AI top paddle bounce
+          if (b.y <= 1 && b.x >= g.pAiX - 0.6 && b.x <= g.pAiX + 3.6 && b.vy < 0) {
+            b.vy = Math.abs(b.vy);
+            b.vx = clamp((b.x - (g.pAiX + 1.5)) * 0.22, -0.45, 0.45);
+            this._haptic('step');
+          }
+          // Goal against AI!
+          if (b.y < 0) {
+            g.score += 30;
+            g.best.pong = Math.max(g.best.pong || 0, g.score);
+            this._haptic('bonus');
+            g.pBall = { x: w / 2, y: h / 2, vx: (Math.random() > 0.5 ? 1 : -1) * 0.26, vy: 0.30 };
+          }
+          // Missed by player
+          if (b.y >= h) { g.over = true; this._haptic('over'); }
+        }
+        // Center dashed net
+        for (let x = 0; x < w; x += 2) this._put(buf, x, (h / 2) | 0, 22, 32, 55);
+        for (let i = 0; i < 4; i++) {
+          this._put(buf, g.pAiX + i, 0, 244, 63, 94);
+          this._put(buf, g.pPadX + i, h - 1, 56, 189, 248);
+        }
+        g.pTrail.forEach((tr, i) => {
+          const k = (i + 1) * 0.22;
+          this._add(buf, tr.x, tr.y, 180 * k, 220 * k, 255 * k);
+        });
+        this._put(buf, Math.round(g.pBall.x), Math.round(g.pBall.y), 255, 255, 255);
+
+      } else if (g.active === 'shooter') {
+        if (!g.over) {
+          // Auto-fire laser
+          if (now - g.shFireTick > 360 / spd) {
+            g.shFireTick = now;
+            g.shBullets.push({ x: g.shX, y: h - 3 });
+          }
+          // Bullet step
+          if (now - g.lastTick > 55 / spd) {
+            g.lastTick = now;
+            for (const b of g.shBullets) b.y -= 1;
+            const nextB = [];
+            for (const b of g.shBullets) {
+              if (b.y < 0) continue;
+              const ei = g.shEnemies.findIndex(e => e.x === b.x && e.y === b.y);
+              if (ei >= 0) {
+                g.shEnemies.splice(ei, 1);
+                g.score += 15;
+                g.best.shooter = Math.max(g.best.shooter || 0, g.score);
+                this._haptic('hit');
+              } else {
+                nextB.push(b);
+              }
+            }
+            g.shBullets = nextB;
+            if (!g.shEnemies.length) {
+              g.shWave++;
+              g.score += 50;
+              g.best.shooter = Math.max(g.best.shooter || 0, g.score);
+              this._spawnShooterWave();
+              this._haptic('bonus');
+            }
+          }
+          // Enemy march
+          if (now - g.shMoveTick > 480 / spd) {
+            g.shMoveTick = now;
+            const hitEdge = g.shEnemies.some(e => (g.shDir > 0 && e.x >= w - 1) || (g.shDir < 0 && e.x <= 0));
+            if (hitEdge) {
+              g.shDir = -g.shDir;
+              for (const e of g.shEnemies) e.y++;
+            } else {
+              for (const e of g.shEnemies) e.x += g.shDir;
+            }
+            if (g.shEnemies.some(e => e.y >= h - 2)) {
+              g.over = true;
+              this._haptic('over');
+            }
+          }
+        }
+        g.shEnemies.forEach(e => this._put(buf, e.x, e.y, ...e.c));
+        g.shBullets.forEach(b => this._put(buf, b.x, b.y, 250, 220, 60));
+        // Player ship (3px)
+        this._put(buf, g.shX, h - 2, 160, 240, 255);
+        this._put(buf, g.shX - 1, h - 1, 56, 189, 248);
+        this._put(buf, g.shX, h - 1, 56, 189, 248);
+        this._put(buf, g.shX + 1, h - 1, 56, 189, 248);
+
+      } else if (g.active === 'dodge') {
+        if (!g.over) {
+          // Smooth 360-degree analog movement (including all diagonals!)
+          if (g.dgStickX !== 0 || g.dgStickY !== 0) {
+            const moveSpd = 0.52 * Math.max(0.6, Math.min(1.6, spd));
+            g.dgX = clamp(g.dgX + g.dgStickX * moveSpd, 1, w - 2);
+            g.dgY = clamp(g.dgY + g.dgStickY * moveSpd, 1, h - 2);
+            const px = Math.round(g.dgX), py = Math.round(g.dgY);
+            if (px !== g.dgLastPx || py !== g.dgLastPy) {
+              g.dgLastPx = px; g.dgLastPy = py;
+              this._haptic('tick');
+            }
+          }
+          if (now - g.dgSpawnTick > 420 / spd) {
+            g.dgSpawnTick = now;
+            if (Math.random() < 0.18) {
+              g.dgStars.push({ x: (Math.random() * w) | 0, y: 0 });
+            } else {
+              g.dgRocks.push({ x: (Math.random() * w) | 0, y: 0, sp: 0.70 + Math.random() * 0.50 });
+            }
+          }
+          if (now - g.dgScoreTick > 500 / spd) {
+            g.dgScoreTick = now;
+            g.score += 5;
+            g.best.dodge = Math.max(g.best.dodge || 0, g.score);
+          }
+          if (now - g.lastTick > 75 / spd) {
+            g.lastTick = now;
+            for (const r of g.dgRocks) r.y += r.sp;
+            g.dgRocks = g.dgRocks.filter(r => r.y < h + 1);
+            for (const st of g.dgStars) st.y += 0.65;
+            g.dgStars = g.dgStars.filter(st => st.y < h + 1);
+            const sx = Math.round(g.dgX), sy = Math.round(g.dgY);
+            // Collect stars
+            g.dgStars = g.dgStars.filter(st => {
+              const hit = Math.abs(Math.round(st.x) - sx) <= 1 && Math.abs(Math.round(st.y) - sy) <= 1;
+              if (hit) {
+                g.score += 50;
+                g.best.dodge = Math.max(g.best.dodge || 0, g.score);
+                this._haptic('bonus');
+                return false;
+              }
+              return true;
+            });
+            // Rock collision with ship nose or wings
+            const hitRock = g.dgRocks.some(r => {
+              const rx = Math.round(r.x), ry = Math.round(r.y);
+              return (rx === sx && ry === sy) || (ry === sy + 1 && Math.abs(rx - sx) <= 1);
+            });
+            if (hitRock) { g.over = true; this._haptic('over'); }
+          }
+        }
+        // Meteors with orange tail
+        for (const r of g.dgRocks) {
+          const rx = Math.round(r.x), ry = Math.round(r.y);
+          this._put(buf, rx, ry, 255, 80, 30);
+          this._add(buf, rx, ry - 1, 140, 40, 10);
+        }
+        // Bonus gold stars
+        for (const st of g.dgStars) {
+          this._put(buf, Math.round(st.x), Math.round(st.y), 255, 225, 40);
+        }
+        // Ship
+        const sx = Math.round(g.dgX), sy = Math.round(g.dgY);
+        this._put(buf, sx, sy, 220, 250, 255);
+        this._put(buf, sx - 1, sy + 1, 56, 189, 248);
+        this._put(buf, sx, sy + 1, 56, 189, 248);
+        this._put(buf, sx + 1, sy + 1, 56, 189, 248);
+
+      } else if (g.active === 'catcher') {
+        if (!g.over) {
+          if (now - g.ctSpawnTick > 620 / spd) {
+            g.ctSpawnTick = now;
+            const r = Math.random();
+            const kind = r < 0.22 ? 'bomb' : (r < 0.42 ? 'gold' : 'star');
+            g.ctItems.push({ x: (Math.random() * w) | 0, y: 0, kind });
+          }
+          if (now - g.lastTick > 95 / spd) {
+            g.lastTick = now;
+            const next = [];
+            for (const it of g.ctItems) {
+              it.y += 1;
+              if (it.y === h - 1 && it.x >= g.ctX && it.x <= g.ctX + 3) {
+                if (it.kind === 'bomb') {
+                  g.ctLives--;
+                  this._haptic('over');
+                  if (g.ctLives <= 0) g.over = true;
+                } else {
+                  g.score += it.kind === 'gold' ? 30 : 10;
+                  g.best.catcher = Math.max(g.best.catcher || 0, g.score);
+                  this._haptic(it.kind === 'gold' ? 'bonus' : 'hit');
+                }
+                continue;
+              }
+              if (it.y >= h) {
+                if (it.kind !== 'bomb') {
+                  g.ctLives--;
+                  this._haptic('step');
+                  if (g.ctLives <= 0) { g.over = true; this._haptic('over'); }
+                }
+                continue;
+              }
+              next.push(it);
+            }
+            g.ctItems = next;
+          }
+        }
+        // Lives indicator top-left
+        for (let i = 0; i < g.ctLives; i++) this._put(buf, i * 2, 0, 239, 68, 68);
+        // Falling items
+        for (const it of g.ctItems) {
+          if (it.kind === 'bomb') {
+            const bl = (((now / 120) | 0) % 2 === 0);
+            this._put(buf, it.x, it.y, 255, bl ? 30 : 120, 30);
+          } else if (it.kind === 'gold') {
+            this._put(buf, it.x, it.y, 255, 220, 40);
+          } else {
+            this._put(buf, it.x, it.y, 80, 220, 255);
+          }
+        }
+        // Basket (4px)
+        for (let i = 0; i < 4; i++) {
+          this._put(buf, g.ctX + i, h - 1, i === 0 || i === 3 ? 250 : 56, i === 0 || i === 3 ? 204 : 189, i === 0 || i === 3 ? 21 : 248);
+        }
       }
 
       if (g.over && (((now / 250) | 0) % 2 === 0)) {
@@ -820,18 +1161,67 @@
 
         case 'fireplace':
         case 'fire': {
+          const isFp = id === 'fireplace';
+          const stepMs = 42 / Math.max(0.35, this.animSpeed);
+          if (now - this.fireLastMs >= stepMs) {
+            this.fireLastMs = now;
+            for (let y = 0; y < h; y++) {
+              for (let x = 0; x < w; x++) {
+                const cool = (isFp ? 12 : 8) + ((Math.random() * (isFp ? 16 : 14)) | 0);
+                this.fireHeat[y][x] = this.fireHeat[y][x] > cool ? this.fireHeat[y][x] - cool : 0;
+              }
+            }
+            for (let y = 0; y < h - 1; y++) {
+              for (let x = 0; x < w; x++) {
+                const xl = x > 0 ? x - 1 : 0;
+                const xr = x < w - 1 ? x + 1 : w - 1;
+                const y1 = y + 1, y2 = Math.min(h - 1, y + 2);
+                const avg = (this.fireHeat[y1][x] * 3 + this.fireHeat[y1][xl] + this.fireHeat[y1][xr] + this.fireHeat[y2][x] * 2) / 7;
+                this.fireHeat[y][x] = Math.min(255, avg | 0);
+              }
+            }
+            const xStart = isFp ? 2 : 0, xEnd = isFp ? w - 2 : w;
+            for (let x = xStart; x < xEnd; x++) {
+              if (Math.random() < (isFp ? 0.52 : 0.68)) {
+                const boost = (isFp ? 145 : 170) + ((Math.random() * 88) | 0);
+                this.fireHeat[h - 1][x] = Math.min(255, ((this.fireHeat[h - 1][x] / 3) | 0) + boost);
+              }
+            }
+            if (Math.random() < (isFp ? 0.26 : 0.38)) {
+              const sx = xStart + ((Math.random() * Math.max(1, xEnd - xStart)) | 0);
+              const sy = (isFp ? 5 : 3) + ((Math.random() * Math.max(1, h - 8)) | 0);
+              this.fireHeat[sy][sx] = Math.min(255, this.fireHeat[sy][sx] + 130 + ((Math.random() * 80) | 0));
+            }
+          }
           for (let y = 0; y < h; y++) {
-            const ny = (h - 1 - y) / h;
             for (let x = 0; x < w; x++) {
-              const n = Math.sin(x * 0.7 + t * 5) * 0.25 + Math.cos(y * 0.6 - t * 7 + x * 0.3) * 0.25 + 0.5;
-              const heat = clamp((1 - ny * 1.15) * 1.2 + (n - 0.5) * 0.55, 0, 1);
-              if (id === 'fireplace' && y >= h - 2 && x > 1 && x < w - 2) {
-                this._put(buf, x, y, 90, 35, 10);
-              } else if (heat > 0.12) {
-                const r = Math.min(255, heat * 380);
-                const g = clamp((heat - 0.28) * 340, 0, 255);
-                const b = clamp((heat - 0.72) * 350, 0, 255);
-                this._put(buf, x, y, r, g, b);
+              const hv = this.fireHeat[y][x];
+              if (hv < 18) continue;
+              const v = (hv - 18) / 237;
+              let r, g, b;
+              if (isFp) {
+                if (v < 0.38) { const k = v / 0.38; r = 210 * k; g = 28 * k * k; b = 6 * k; }
+                else if (v < 0.76) { const k = (v - 0.38) / 0.38; r = 210 + 45 * k; g = 28 + 145 * k; b = 6 + 14 * k; }
+                else { const k = (v - 0.76) / 0.24; r = 255; g = 173 + 75 * k; b = 20 + 130 * k; }
+              } else {
+                if (v < 0.33) { const k = v / 0.33; r = 235 * k; g = 18 * k; b = 28 * (1 - k) * k; }
+                else if (v < 0.68) { const k = (v - 0.33) / 0.35; r = 235 + 20 * k; g = 18 + 155 * k; b = 12 * k; }
+                else { const k = (v - 0.68) / 0.32; r = 255; g = 173 + 82 * k; b = 12 + 215 * k * k; }
+              }
+              this._put(buf, x, y, r, g, b);
+            }
+          }
+          if (isFp) {
+            for (let x = 1; x < w - 1; x++) {
+              const glow = 0.55 + 0.45 * Math.sin(t * 2.2 + x * 0.9);
+              if (x >= 2 && x <= w - 3) {
+                this._put(buf, x, h - 1, 135 + 80 * glow, 22 + 30 * glow, 4);
+                if (x === 4 || x === 5 || x === w - 6 || x === w - 5) {
+                  this._put(buf, x, h - 2, 85 + 40 * glow, 30 + 15 * glow, 8);
+                }
+              } else {
+                this._put(buf, x, h - 1, 24, 18, 22);
+                this._put(buf, x, h - 2, 18, 14, 18);
               }
             }
           }
@@ -962,44 +1352,64 @@
 
         case 'starfield': {
           for (const s of this.stars) {
-            const tw = 0.45 + 0.55 * Math.sin(t * (2 + s.z * 3) + s.ph);
-            const c = (255 * tw * s.z) | 0;
-            this._put(buf, s.x | 0, s.y | 0, c, c, Math.min(255, c + 40));
+            const tw = 0.35 + 0.65 * Math.sin(t * (1.8 + s.z * 2.8) + s.ph);
+            this._put(buf, s.x | 0, s.y | 0, ...hsvToRgb((0.55 + (s.hue || 0) * 0.35) % 1, 0.45, tw * s.z));
+          }
+          const st = (t * 0.45) % 2.5;
+          if (st < 1.0) {
+            const sx = st * (w + 2) - 1, sy = 2 + st * (h * 0.55);
+            for (let k = 0; k < 4; k++) {
+              const fade = 1 - k * 0.25;
+              this._add(buf, (sx - k) | 0, (sy - k * 0.5) | 0, 255 * fade, 235 * fade, 180 * fade);
+            }
           }
           break;
         }
 
         case 'aurora': {
-          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            const v = Math.sin(x * 0.35 + t * 1.3) + Math.sin(y * 0.25 - t * 0.8 + x * 0.15);
-            const k = clamp((v + 1.2) / 2.6, 0, 1);
-            const c = hsvToRgb(0.36 + k * 0.28, 0.9, k * (1 - y / (h * 1.4)));
-            this._put(buf, x, y, ...c);
+          for (let y = 0; y < h; y++) {
+            const yf = y / Math.max(1, h - 1);
+            for (let x = 0; x < w; x++) {
+              const w1 = Math.sin(x * 0.30 + t * 1.15) * 0.5 + 0.5;
+              const w2 = Math.sin(x * 0.22 - t * 0.85 + y * 0.18) * 0.5 + 0.5;
+              const w3 = Math.cos((x - y) * 0.24 + t * 0.65) * 0.5 + 0.5;
+              const ribbon = Math.pow(Math.min(1, w1 * 0.5 + w2 * 0.35 + w3 * 0.25), 1.35);
+              const env = Math.sin(yf * Math.PI) * 0.85 + 0.15;
+              const hue = (0.34 + w1 * 0.22 + w3 * 0.30 + t * 0.03) % 1;
+              this._put(buf, x, y, ...hsvToRgb(hue, 0.88, Math.min(1, ribbon * env * 1.15)));
+            }
           }
           break;
         }
 
         case 'plasma': {
           for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            const v = Math.sin(x * 0.4 + t * 2) + Math.sin(y * 0.4 + t * 1.6) + Math.sin((x + y) * 0.3 - t * 1.4);
-            this._put(buf, x, y, ...hsvToRgb((v * 0.18 + t * 0.08 + 10) % 1, 0.95, 0.95));
+            const v = Math.sin(x * 0.34 + t * 1.5) + Math.sin(y * 0.34 + t * 1.2)
+                    + Math.sin((x + y) * 0.25 - t * 1.1) + Math.cos(Math.hypot(x - cx, y - cy) * 0.42 - t * 1.6);
+            const val = 0.65 + 0.35 * Math.sin(v * 0.9 + t);
+            this._put(buf, x, y, ...hsvToRgb((v * 0.14 + t * 0.07 + 10) % 1, 0.90, val));
           }
           break;
         }
 
         case 'rainbow': {
           for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            this._put(buf, x, y, ...hsvToRgb(((x + y) / (w + h) - t * 0.35 + 10) % 1, 1, 0.95));
+            const wave = Math.sin(x * 0.25 + t * 1.4) * 0.08 + Math.cos(y * 0.25 - t * 1.1) * 0.08;
+            this._put(buf, x, y, ...hsvToRgb(((x + y) / (w + h) - t * 0.28 + wave + 10) % 1, 0.95, 0.95));
           }
           break;
         }
 
         case 'lava': {
-          const b1x = cx + Math.sin(t * 0.9) * (w * 0.3), b1y = cy + Math.cos(t * 0.7) * (h * 0.3);
-          const b2x = cx + Math.cos(t * 1.1) * (w * 0.3), b2y = cy + Math.sin(t * 1.3) * (h * 0.3);
+          const b1x = cx + Math.sin(t * 0.75) * (w * 0.31), b1y = cy + Math.cos(t * 0.60) * (h * 0.31);
+          const b2x = cx + Math.cos(t * 0.95) * (w * 0.32), b2y = cy + Math.sin(t * 1.05) * (h * 0.30);
+          const b3x = cx + Math.sin(t * 0.55 + 2.1) * (w * 0.28), b3y = cy + Math.cos(t * 0.85 + 1.4) * (h * 0.32);
           for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            const v = 12 / (1 + (x - b1x) ** 2 + (y - b1y) ** 2) + 12 / (1 + (x - b2x) ** 2 + (y - b2y) ** 2);
-            if (v > 0.65) this._put(buf, x, y, ...hsvToRgb(0.02 + clamp((v - 0.65) * 0.12, 0, 0.15), 1, clamp(v * 0.85, 0, 1)));
+            const v = 10.5 / (1.5 + (x - b1x) ** 2 + (y - b1y) ** 2)
+                    + 10.5 / (1.5 + (x - b2x) ** 2 + (y - b2y) ** 2)
+                    +  9.5 / (1.5 + (x - b3x) ** 2 + (y - b3y) ** 2);
+            const k = clamp((v - 0.55) / 1.45, 0, 1);
+            if (k > 0.02) this._put(buf, x, y, ...hsvToRgb((0.88 + k * 0.26 + t * 0.02) % 1, 0.95, Math.pow(k, 0.85)));
           }
           break;
         }
@@ -1120,18 +1530,29 @@
         }
 
         case 'fireworks': {
-          if (Math.random() < 0.05 && this.fireworks.length < 15) {
-            const fx = 2 + Math.random() * (w - 4), fy = 2 + Math.random() * (h - 5), hue = Math.random();
+          for (let i = 0; i < this.fwTrail.length; i++) this.fwTrail[i] = (this.fwTrail[i] * 82 / 100) | 0;
+          if (Math.random() < 0.055 && this.fireworks.length < 18) {
+            const fx = 2 + Math.random() * (w - 4), fy = 2 + Math.random() * (h - 5), baseHue = Math.random();
             for (let i = 0; i < 14; i++) {
-              const a = (i / 14) * 6.28, sp = 3 + Math.random() * 5;
-              this.fireworks.push({ x: fx, y: fy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, hue });
+              const a = (i / 14) * 6.28 + Math.random() * 0.2, sp = 2.8 + Math.random() * 4.5;
+              this.fireworks.push({ x: fx, y: fy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, hue: (baseHue + i * 0.04) % 1 });
             }
           }
           for (const p of this.fireworks) {
-            p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 4 * dt; p.life -= dt * 0.85;
-            if (p.life > 0) this._add(buf, p.x | 0, p.y | 0, ...hsvToRgb(p.hue, 1, p.life));
+            p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 3.2 * dt; p.life -= dt * 0.85;
+            if (p.life > 0) {
+              const px = Math.round(p.x), py = Math.round(p.y);
+              if (px >= 0 && px < w && py >= 0 && py < h) {
+                const [r, g, b] = hsvToRgb(p.hue, 0.95, p.life);
+                const idx = (py * w + px) * 3;
+                this.fwTrail[idx] = Math.min(255, this.fwTrail[idx] + r);
+                this.fwTrail[idx + 1] = Math.min(255, this.fwTrail[idx + 1] + g);
+                this.fwTrail[idx + 2] = Math.min(255, this.fwTrail[idx + 2] + b);
+              }
+            }
           }
           this.fireworks = this.fireworks.filter(p => p.life > 0);
+          buf.set(this.fwTrail);
           break;
         }
 
@@ -1351,12 +1772,18 @@
         }
 
         case 'heartbeat': {
-          const beat = 0.7 + 0.35 * Math.pow(Math.max(0, Math.sin(t * 4.5)), 4);
+          const beat = 0.72 + 0.34 * Math.pow(Math.max(0, Math.sin(t * 4.2)), 4);
           for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            const nx = (x - cx) / (w * 0.34 * beat);
-            const ny = -(y - cy) / (h * 0.34 * beat);
+            const nx = (x - cx) / (w * 0.33 * beat);
+            const ny = -(y - cy) / (h * 0.33 * beat);
             const eq = (nx * nx + ny * ny - 1) ** 3 - nx * nx * ny * ny * ny;
-            if (eq <= 0) this._put(buf, x, y, 255, 25, 65);
+            if (eq <= 0) {
+              const core = Math.min(1, Math.hypot(nx, ny));
+              this._put(buf, x, y, ...hsvToRgb((0.95 + core * 0.07) % 1, 0.92, 0.65 + 0.35 * (1 - core * 0.5)));
+            } else if (eq < 0.45) {
+              const aura = (1 - eq / 0.45) * 0.35 * beat;
+              this._put(buf, x, y, 220 * aura, 25 * aura, 110 * aura);
+            }
           }
           break;
         }
