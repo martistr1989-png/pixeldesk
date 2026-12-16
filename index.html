@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>PixelDesk Studio — Облачное управление LED-экраном</title>
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#0b0f1a" />
+<script src="mqtt.min.js"></script>
+<style>
+  :root {
+    --bg:#0b0f1a; --card:#131b2e; --card2:#1b2640; --border:#243252;
+    --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --err:#ef4444; --warn:#facc15;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; min-height:100vh; }
+  .hidden { display:none !important; }
+
+  /* Login */
+  .login-wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .login-card { width:100%; max-width:380px; background:var(--card); border:1px solid var(--border); border-radius:20px; padding:28px; text-align:center; box-shadow:0 24px 60px rgba(0,0,0,0.5); }
+
+  /* Main wide desktop + mobile dashboard */
+  .app-shell { max-width:1280px; margin:0 auto; padding:16px 20px 32px; }
+  .topbar {
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+    background:var(--card); border:1px solid var(--border); border-radius:16px; padding:12px 18px; margin-bottom:16px;
+  }
+  .brand { font-weight:800; font-size:19px; display:flex; align-items:center; gap:10px; }
+  .status-group { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .pill { font-size:12px; padding:6px 11px; border-radius:999px; background:var(--card2); border:1px solid var(--border); display:inline-flex; align-items:center; gap:6px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--warn); }
+  .dot.on { background:var(--ok); box-shadow:0 0 8px var(--ok); }
+  .dot.off { background:var(--err); }
+
+  .layout { display:grid; grid-template-columns:360px 1fr; gap:16px; align-items:start; }
+  @media (max-width: 880px) { .layout { grid-template-columns:1fr; } }
+
+  .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; margin-bottom:14px; }
+  .card h3 { margin:0 0 10px; font-size:15px; }
+  .muted { color:var(--muted); font-size:12px; }
+
+  input, select {
+    width:100%; background:#0d1424; color:var(--text); border:1px solid var(--border);
+    border-radius:11px; padding:11px 13px; font-size:14px; margin-bottom:10px; outline:none;
+  }
+  input:focus { border-color:var(--accent); }
+  .btn {
+    border:none; border-radius:11px; padding:10px 14px; font-size:13px; font-weight:600;
+    background:var(--card2); color:var(--text); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  }
+  .btn:hover { filter:brightness(1.1); }
+  .btn:active { transform:scale(0.98); }
+  .btn.primary { background:linear-gradient(135deg,#0ea5e9,#6366f1); color:#fff; }
+  .btn.ok { background:#16a34a; color:#fff; }
+  .btn.err { background:#dc2626; color:#fff; }
+  .btn.full { width:100%; }
+
+  /* Preview */
+  #previewCanvas {
+    display:block; margin:8px auto; width:260px; height:260px; background:#000;
+    border:2px solid var(--border); border-radius:14px; touch-action:none; cursor:crosshair; image-rendering:pixelated;
+  }
+  .sl { display:flex; align-items:center; gap:10px; font-size:13px; color:var(--muted); margin-bottom:8px; }
+  .sl span { width:82px; }
+  .sl input { flex:1; margin:0; padding:0; accent-color:var(--accent); }
+  .sl b { width:42px; text-align:right; color:var(--text); }
+
+  /* Tabs */
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+  .tab {
+    padding:9px 14px; border-radius:11px; background:var(--card); border:1px solid var(--border);
+    color:var(--muted); font-size:13px; font-weight:600; cursor:pointer;
+  }
+  .tab.active { background:var(--accent); color:#04121f; border-color:var(--accent); }
+  .panel { display:none; }
+  .panel.active { display:block; }
+
+  /* Chips & Wide Animation Grid */
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .chip { padding:6px 12px; border-radius:999px; background:#0f172a; border:1px solid var(--border); font-size:12px; color:var(--muted); cursor:pointer; }
+  .chip.active { background:var(--accent); color:#04121f; border-color:var(--accent); font-weight:700; }
+  .anim-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(175px, 1fr)); gap:8px; }
+  .anim-btn {
+    background:#0f172a; border:1px solid var(--border); border-radius:12px; padding:11px;
+    color:var(--text); text-align:left; display:flex; align-items:center; gap:9px; cursor:pointer;
+  }
+  .anim-btn:hover { border-color:#3b82f6; }
+  .anim-btn.active { border-color:var(--accent); background:#142847; box-shadow:0 0 0 1px var(--accent); }
+  .anim-ico { font-size:22px; }
+  .anim-name { font-size:13px; font-weight:600; line-height:1.2; }
+  .badge-esp { font-size:10px; color:#4ade80; font-weight:700; }
+  .badge-str { font-size:10px; color:#38bdf8; }
+
+  /* Games & Palette */
+  .dpad { display:grid; grid-template-columns:repeat(3, 66px); gap:8px; justify-content:center; margin:14px auto; }
+  .dpad .btn { height:54px; font-size:20px; }
+  .palette { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+  .swatch { width:32px; height:32px; border-radius:50%; border:2px solid transparent; cursor:pointer; }
+  .swatch.active { border-color:#fff; transform:scale(1.15); }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginBox" class="login-wrap">
+  <div class="login-card">
+    <div style="font-size:48px;margin-bottom:8px;">🌐🟦</div>
+    <h2 style="margin:0 0 6px;">PixelDeck Cloud Studio</h2>
+    <p class="muted" style="margin:0 0 20px;">Управление LED-экраном из любой точки мира — компьютер дома не нужен!</p>
+    <input id="inUser" type="text" placeholder="Логин" value="admin" />
+    <input id="inPass" type="password" placeholder="Пароль" value="2026" />
+    <button class="btn primary full" id="btnLogin">Войти в личный кабинет</button>
+    <div id="loginMsg" class="muted" style="color:#ef4444;margin-top:10px;"></div>
+  </div>
+</div>
+
+<!-- MAIN WIDE DASHBOARD -->
+<div id="dash" class="app-shell hidden">
+  <div class="topbar">
+    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v1.1</span></div>
+    <div class="status-group">
+      <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
+      <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
+      <button class="btn" style="padding:6px 12px;font-size:12px;" id="btnLogout">Выйти</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- LEFT STICKY COLUMN: Preview + Device Controls -->
+    <div>
+      <div class="card" style="text-align:center;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <b style="font-size:14px;">Живое превью 16×16</b>
+          <span class="muted" id="streamBadge">⚡ Нативно на ESP32</span>
+        </div>
+        <canvas id="previewCanvas" width="260" height="260"></canvas>
+        <div class="muted" id="devMeta" style="margin-top:6px;">Ждём сигнал от ESP32...</div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
+          <button class="btn ok" id="btnPwr">⚡ Вкл</button>
+          <button class="btn" id="btnRot">🔄 Поворот: 0°</button>
+          <button class="btn" id="btnFlip">🪞 Зеркало</button>
+          <button class="btn" id="btnSerp">〰️ Змейка</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sl"><span>☀️ Яркость</span><input type="range" id="slBri" min="1" max="100" value="32" /><b id="valBri">32%</b></div>
+        <div class="sl"><span>⏩ Скорость</span><input type="range" id="slSpd" min="25" max="250" value="100" /><b id="valSpd">1.0x</b></div>
+        <div class="sl" style="margin-bottom:0;">
+          <span>🎨 Оттенок</span>
+          <input type="range" id="slHue" min="0" max="360" value="0" />
+          <b id="valHue">0°</b>
+          <button class="btn" id="btnAutoHue" style="padding:6px 9px;font-size:11px;">🌈 Авто</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT WIDE COLUMN: Tabs & Content -->
+    <div>
+      <div class="tabs">
+        <button class="tab active" data-tab="anims">✨ Анимации (42)</button>
+        <button class="tab" data-tab="games">🎮 Игры (3)</button>
+        <button class="tab" data-tab="draw">🎨 Рисовалка</button>
+        <button class="tab" data-tab="media">🖼️ Фото / GIF</button>
+        <button class="tab" data-tab="text">💬 Текст / Часы</button>
+        <button class="tab" data-tab="notify">🔔 Уведомления</button>
+        <button class="tab" data-tab="cfg">⚙️ Устройство</button>
+      </div>
+
+      <!-- 1. ANIMATIONS -->
+      <div class="panel active" id="tab-anims">
+        <div class="card">
+          <div class="muted" style="margin-bottom:10px;">
+            <b style="color:#4ade80;">⚡ ESP32</b> — работают автономно внутри платы (30 FPS, 0 лагов, даже если закрыть браузер).
+            <b style="color:#38bdf8;">🌐 Облако</b> — стримятся в реальном времени прямо из этого браузера.
+          </div>
+          <div class="chips" id="catChips"></div>
+          <div class="anim-grid" id="animGrid"></div>
+        </div>
+      </div>
+
+      <!-- 2. GAMES -->
+      <div class="panel" id="tab-games">
+        <div class="card">
+          <h3>🎮 Пиксельные игры через облако</h3>
+          <div class="muted" style="margin-bottom:10px;">Можно играть кнопками ниже или на клавиатуре (стрелки / WASD / Пробел).</div>
+          <div style="display:flex;gap:8px;margin-bottom:12px;">
+            <button class="btn full" id="gSnake">🐍 Змейка</button>
+            <button class="btn full" id="gTetris">🧱 Тетрис</button>
+            <button class="btn full" id="gBreakout">🏓 Арканоид</button>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px;">
+            <span>Счёт: <b id="gScore">0</b></span>
+            <span>Рекорд: <b id="gBest">0</b></span>
+          </div>
+          <div class="dpad">
+            <div></div><button class="btn" data-g="up">⬆️</button><div></div>
+            <button class="btn" data-g="left">⬅️</button><button class="btn primary" data-g="action">🔄</button><button class="btn" data-g="right">➡️</button>
+            <div></div><button class="btn" data-g="down">⬇️</button><div></div>
+          </div>
+          <button class="btn full" data-g="restart">🔁 Начать заново</button>
+        </div>
+      </div>
+
+      <!-- 3. DRAW -->
+      <div class="panel" id="tab-draw">
+        <div class="card">
+          <h3>🎨 Рисовалка пальцем / мышкой</h3>
+          <div class="muted">Рисуй прямо по квадрату превью слева — каждый пиксель сразу загорается на экране дома и остаётся в памяти ESP32!</div>
+          <div class="palette" id="drawPalette"></div>
+          <div style="display:flex;gap:8px;margin-top:10px;">
+            <input type="color" id="drawCustomColor" value="#38bdf8" style="width:54px;height:40px;padding:2px;margin:0;" />
+            <button class="btn" id="btnDrawEraser">🧽 Ластик</button>
+            <button class="btn full" id="btnDrawFill">🪣 Залить всё</button>
+            <button class="btn err full" id="btnDrawClear">🗑️ Очистить</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. PHOTO / GIF -->
+      <div class="panel" id="tab-media">
+        <div class="card">
+          <h3>🖼️ Отправить фото или GIF по интернету</h3>
+          <div class="muted" style="margin-bottom:10px;">Выбери фото или анимированный GIF — он автоматически пережмётся в 16×16 и сразу появится на матрице!</div>
+          <input type="file" id="fileMedia" accept="image/*" />
+          <div style="display:flex;gap:8px;">
+            <button class="btn primary full" id="btnFitCrop">✂️ Обрезать (Crop)</button>
+            <button class="btn full" id="btnFitContain">📐 Вписать (Fit)</button>
+          </div>
+          <div id="mediaInfo" class="muted" style="margin-top:10px;">Файл не выбран</div>
+        </div>
+      </div>
+
+      <!-- 5. TEXT & CLOCK -->
+      <div class="panel" id="tab-text">
+        <div class="card">
+          <h3>🕒 Автономные интернет-часы (внутри ESP32)</h3>
+          <div class="muted" style="margin-bottom:10px;">Синхронизируются сами через интернет (UTC+5) и работают даже при выключенном браузере и ПК!</div>
+          <button class="btn primary full" id="btnShowClock">🕒 Включить часы на ESP32</button>
+        </div>
+        <div class="card">
+          <h3>💬 Бегущая строка (русский / английский)</h3>
+          <input id="inScrollText" type="text" value="С НОВЫМ ГОДОМ!" placeholder="Введи любой текст..." />
+          <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">
+            <input type="color" id="colScroll" value="#38bdf8" style="width:50px;height:40px;padding:2px;margin:0;" />
+            <input type="range" id="slScrollSpd" min="4" max="24" value="11" style="flex:1;margin:0;" />
+          </div>
+          <div class="muted" style="margin-bottom:6px;">🎨 Выбери цвет выше и нажми на любую букву, чтобы раскрасить её отдельно:</div>
+          <div id="letterChips" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+            <button class="btn sm" id="btnTextRainbow">🌈 Радуга по буквам</button>
+            <button class="btn sm" id="btnTextOneCol">🎨 Один цвет</button>
+          </div>
+          <button class="btn primary full" id="btnShowText">💬 Запустить бегущую строку</button>
+        </div>
+      </div>
+
+      <!-- 6. NOTIFICATIONS -->
+      <div class="panel" id="tab-notify">
+        <div class="card">
+          <h3>🔔 Отправить мигающее уведомление на экран</h3>
+          <div class="muted" style="margin-bottom:12px;">Мигает 10 секунд поверх любого режима (можно отправить другу из другого города!).</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+            <button class="btn ok" data-n="call">📞 Звонок</button>
+            <button class="btn err" data-n="alarm">⏰ Будильник</button>
+            <button class="btn primary" data-n="msg">💬 Сообщение</button>
+            <button class="btn" style="background:#ca8a04;color:#fff;" data-n="warn">⚠️ Внимание</button>
+          </div>
+          <button class="btn full" id="btnClearNotify">⏹️ Сбросить уведомление</button>
+        </div>
+      </div>
+
+      <!-- 7. DEVICE / SETTINGS -->
+      <div class="panel" id="tab-cfg">
+        <div class="card">
+          <h3>📡 Информация об устройстве</h3>
+          <div id="cfgInfo" class="muted" style="line-height:1.7;">Нет данных...</div>
+        </div>
+        <div class="card">
+          <h3>🔐 Как поделиться доступом с другом / на втором ПК</h3>
+          <div class="muted" style="line-height:1.6;">
+            Просто перешли папку <b>cloud-web</b> (файлы <code>index.html</code> и <code>engine.js</code>) и дай логин/пароль.
+            Работает из любой точки мира и при выключенном компьютере!
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="engine.js"></script>
+<script>
+(function () {
+  // Pure JS SHA-256 (verified byte-exact against OpenSSL/ESP32, works on file:// and https://)
+  function sha256Hex12(str) {
+    const bytes = new TextEncoder().encode(str);
+    const l = bytes.length * 8;
+    const blocks = (((bytes.length + 8) >> 6) + 1);
+    const w = new Int32Array(blocks * 16);
+    for (let i = 0; i < bytes.length; i++) w[i >> 2] |= bytes[i] << (24 - (i % 4) * 8);
+    w[l >> 5] |= 0x80 << (24 - (l % 32));
+    w[w.length - 1] = l;
+    const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+    const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const rrot = (n, x) => (x >>> n) | (x << (32 - n));
+    const W = new Int32Array(64);
+    for (let j = 0; j < w.length; j += 16) {
+      for (let i = 0; i < 16; i++) W[i] = w[j + i];
+      for (let i = 16; i < 64; i++) {
+        const s0 = rrot(7, W[i-15]) ^ rrot(18, W[i-15]) ^ (W[i-15] >>> 3);
+        const s1 = rrot(17, W[i-2]) ^ rrot(19, W[i-2]) ^ (W[i-2] >>> 10);
+        W[i] = (W[i-16] + s0 + W[i-7] + s1) | 0;
+      }
+      let [a,b,c,d,e,f,g,h] = H;
+      for (let i = 0; i < 64; i++) {
+        const S1 = rrot(6,e) ^ rrot(11,e) ^ rrot(25,e);
+        const ch = (e & f) ^ ((~e) & g);
+        const t1 = (h + S1 + ch + K[i] + W[i]) | 0;
+        const S0 = rrot(2,a) ^ rrot(13,a) ^ rrot(22,a);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) | 0;
+        h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0;
+      }
+      H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0;
+      H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;
+    }
+    return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('').slice(0, 12);
+  }
+
+  // 15 Native autonomous ESP32 modes (40 FPS on Core 1, ZERO lag!)
+  const NATIVE_MAP = {
+    blackhole: 'blackhole', radar: 'radar', snowfall: 'snowfall', snowflake: 'snowflake',
+    xmas_tree: 'tree', fireplace: 'fire', fire: 'fire', aurora: 'aurora', lava: 'lava', fireworks: 'fireworks',
+    heartbeat: 'heartbeat', matrix: 'matrix', plasma: 'plasma', rainbow: 'rainbow',
+    starfield: 'starfield', clock: 'clock'
+  };
+
+  const eng = new window.PixelEngine();
+  eng.mode = 'blackhole';
+
+  let client = null;
+  let acctHash = '';
+  let cmdAuthToken = '';
+  let activeDevId = 'all';
+  let streamOverCloud = false;
+  let serpOdd = true;
+  let currentTab = 'anims';
+
+  function sendCmd(obj) {
+    if (!client || !client.connected) return;
+    const payload = Object.assign({ auth: cmdAuthToken }, obj);
+    client.publish(`pixeldeck/v1/${acctHash}/${activeDevId}/cmd`, JSON.stringify(payload));
+  }
+
+  function rgbToB64(rgb) {
+    let bin = '';
+    for (let i = 0; i < rgb.length; i++) bin += String.fromCharCode(rgb[i]);
+    return btoa(bin);
+  }
+
+  function setStreamBadge() {
+    document.getElementById('streamBadge').textContent = streamOverCloud ? '🌐 Стрим из браузера' : '⚡ Нативно на ESP32 (40 FPS)';
+  }
+
+  function connectCloud(user, pass) {
+    acctHash = sha256Hex12(`${user.trim()}:${pass.trim()}`);
+    cmdAuthToken = sha256Hex12(`${acctHash}:pd_cmd_v1`);
+    localStorage.setItem('pd_cloud_u', user.trim());
+    localStorage.setItem('pd_cloud_p', pass.trim());
+    document.getElementById('loginBox').classList.add('hidden');
+    document.getElementById('dash').classList.remove('hidden');
+
+    if (client) try { client.end(true); } catch (e) {}
+    client = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+      clientId: 'pd-web-' + Math.random().toString(16).slice(2, 10),
+      clean: true,
+      reconnectPeriod: 3000
+    });
+
+    client.on('connect', () => {
+      document.getElementById('cloudDot').className = 'dot on';
+      document.getElementById('cloudTxt').textContent = 'Облако OK';
+      client.subscribe(`pixeldeck/v1/${acctHash}/+/state`);
+    });
+    client.on('offline', () => {
+      document.getElementById('cloudDot').className = 'dot off';
+      document.getElementById('cloudTxt').textContent = 'Переподкл...';
+    });
+    client.on('message', (topic, payload) => {
+      try {
+        const st = JSON.parse(payload.toString());
+        if (st.device_id) activeDevId = st.device_id;
+        document.getElementById('devDot').className = 'dot ' + (st.online ? 'on' : 'off');
+        document.getElementById('devName').textContent = st.online ? `${st.device_id} • Онлайн` : `${st.device_id || 'Экран'} • Оффлайн`;
+        if (st.online) {
+          eng.powered = st.pwr !== false;
+          eng.rotation = st.rot || 0;
+          eng.flipX = !!st.flip_x;
+          document.getElementById('btnPwr').textContent = eng.powered ? '⚡ Вкл' : '🌙 Выкл';
+          document.getElementById('btnPwr').className = 'btn ' + (eng.powered ? 'ok' : 'err');
+          document.getElementById('btnRot').textContent = `🔄 Поворот: ${eng.rotation}°`;
+          document.getElementById('btnFlip').classList.toggle('primary', eng.flipX);
+          if (st.bri) { document.getElementById('slBri').value = st.bri; document.getElementById('valBri').textContent = st.bri + '%'; }
+          document.getElementById('devMeta').textContent = `PixelDeck OS v${st.ver} • Wi-Fi ${st.rssi} dBm • IP ${st.ip}`;
+          document.getElementById('cfgInfo').innerHTML =
+            `ID устройства: <b>${st.device_id}</b><br>` +
+            `Прошивка: <b>PixelDeck OS v${st.ver}</b><br>` +
+            `Локальный IP: <b>${st.ip}</b> (OTA: <a href="http://${st.ip}/update" target="_blank" style="color:#38bdf8">http://${st.ip}/update</a>)<br>` +
+            `Wi-Fi сигнал: <b>${st.rssi} dBm</b> • Аптайм: <b>${st.uptime} сек</b>`;
+        }
+      } catch (e) {}
+    });
+  }
+
+  document.getElementById('btnLogin').onclick = () => {
+    const u = document.getElementById('inUser').value;
+    const p = document.getElementById('inPass').value;
+    if (!u || !p) { document.getElementById('loginMsg').textContent = 'Введи логин и пароль'; return; }
+    connectCloud(u, p);
+  };
+  document.getElementById('btnLogout').onclick = () => {
+    localStorage.removeItem('pd_cloud_u');
+    localStorage.removeItem('pd_cloud_p');
+    if (client) try { client.end(true); } catch (e) {}
+    document.getElementById('dash').classList.add('hidden');
+    document.getElementById('loginBox').classList.remove('hidden');
+  };
+
+  // Tabs
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.onclick = () => {
+      currentTab = btn.dataset.tab;
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + currentTab));
+      if (currentTab === 'draw') { eng.mode = 'canvas'; streamOverCloud = false; setStreamBadge(); }
+      if (currentTab === 'games') { eng.mode = 'game'; streamOverCloud = true; setStreamBadge(); }
+    };
+  });
+
+  // Left controls
+  document.getElementById('btnPwr').onclick = () => {
+    eng.powered = !eng.powered;
+    document.getElementById('btnPwr').textContent = eng.powered ? '⚡ Вкл' : '🌙 Выкл';
+    document.getElementById('btnPwr').className = 'btn ' + (eng.powered ? 'ok' : 'err');
+    sendCmd({ pwr: eng.powered });
+  };
+  document.getElementById('btnRot').onclick = () => {
+    eng.rotation = (eng.rotation + 90) % 360;
+    document.getElementById('btnRot').textContent = `🔄 Поворот: ${eng.rotation}°`;
+    sendCmd({ rot: eng.rotation });
+  };
+  document.getElementById('btnFlip').onclick = () => {
+    eng.flipX = !eng.flipX;
+    document.getElementById('btnFlip').classList.toggle('primary', eng.flipX);
+    sendCmd({ flip_x: eng.flipX });
+  };
+  document.getElementById('btnSerp').onclick = () => {
+    serpOdd = !serpOdd;
+    document.getElementById('btnSerp').classList.toggle('primary', !serpOdd);
+    sendCmd({ serp_odd: serpOdd });
+  };
+
+  let briT = null;
+  document.getElementById('slBri').oninput = (e) => {
+    document.getElementById('valBri').textContent = e.target.value + '%';
+    clearTimeout(briT);
+    briT = setTimeout(() => sendCmd({ bri: parseInt(e.target.value) }), 100);
+  };
+  let spdT = null;
+  document.getElementById('slSpd').oninput = (e) => {
+    eng.animSpeed = parseInt(e.target.value) / 100;
+    document.getElementById('valSpd').textContent = eng.animSpeed.toFixed(1) + 'x';
+    clearTimeout(spdT);
+    spdT = setTimeout(() => sendCmd({ spd: eng.animSpeed }), 100);
+  };
+  let autoHue = false;
+  document.getElementById('slHue').oninput = (e) => {
+    autoHue = false;
+    document.getElementById('btnAutoHue').classList.remove('primary');
+    eng.hueShift = parseInt(e.target.value) || 0;
+    document.getElementById('valHue').textContent = eng.hueShift + '°';
+    if (eng.hueShift !== 0) { streamOverCloud = true; setStreamBadge(); }
+  };
+  document.getElementById('btnAutoHue').onclick = () => {
+    autoHue = !autoHue;
+    document.getElementById('btnAutoHue').classList.toggle('primary', autoHue);
+    if (autoHue) { streamOverCloud = true; setStreamBadge(); }
+  };
+
+  // Animations grid (42 modes!)
+  const cats = ['Все', '⚡ Нативные ESP32', ...Array.from(new Set(window.ANIMATIONS_META.map(a => a.cat)))];
+  let activeCat = 'Все';
+  function renderCats() {
+    const box = document.getElementById('catChips');
+    box.innerHTML = '';
+    cats.forEach(c => {
+      const el = document.createElement('div');
+      el.className = 'chip' + (c === activeCat ? ' active' : '');
+      el.textContent = c;
+      el.onclick = () => { activeCat = c; renderCats(); renderAnims(); };
+      box.appendChild(el);
+    });
+  }
+  function renderAnims() {
+    const grid = document.getElementById('animGrid');
+    grid.innerHTML = '';
+    window.ANIMATIONS_META.filter(a => {
+      if (activeCat === 'Все') return true;
+      if (activeCat === '⚡ Нативные ESP32') return !!NATIVE_MAP[a.id];
+      return a.cat === activeCat;
+    }).forEach(a => {
+      const isNative = !!NATIVE_MAP[a.id];
+      const b = document.createElement('button');
+      b.className = 'anim-btn' + (eng.mode === a.id ? ' active' : '');
+      b.innerHTML = `<div class="anim-ico">${a.icon}</div><div><div class="anim-name">${a.name}</div><div class="${isNative ? 'badge-esp' : 'badge-str'}">${isNative ? '⚡ ESP32 (автономно)' : '🌐 Облачный стрим'}</div></div>`;
+      b.onclick = () => {
+        eng.mode = a.id;
+        eng.powered = true;
+        if (isNative && eng.hueShift === 0) {
+          streamOverCloud = false;
+          sendCmd({ mode: NATIVE_MAP[a.id] });
+        } else {
+          streamOverCloud = true;
+        }
+        setStreamBadge();
+        renderAnims();
+      };
+      grid.appendChild(b);
+    });
+  }
+  renderCats();
+  renderAnims();
+
+  // Games
+  function selectGame(kind) {
+    eng.mode = 'game'; eng.powered = true; eng.resetGame(kind);
+    streamOverCloud = true; setStreamBadge();
+  }
+  document.getElementById('gSnake').onclick = () => selectGame('snake');
+  document.getElementById('gTetris').onclick = () => selectGame('tetris');
+  document.getElementById('gBreakout').onclick = () => selectGame('breakout');
+  document.querySelectorAll('[data-g]').forEach(b => {
+    b.onclick = () => { eng.mode = 'game'; streamOverCloud = true; setStreamBadge(); eng.gameAction(b.dataset.g); };
+  });
+  window.addEventListener('keydown', (e) => {
+    if (currentTab !== 'games') return;
+    const map = { ArrowUp:'up', KeyW:'up', ArrowDown:'down', KeyS:'down', ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', Space:'action' };
+    if (map[e.code]) { e.preventDefault(); eng.gameAction(map[e.code]); }
+  });
+
+  // Drawing
+  const COLORS = ['#38bdf8','#ef4444','#22c55e','#facc15','#a855f7','#f97316','#ec4899','#ffffff','#000000'];
+  let drawCol = COLORS[0];
+  const pal = document.getElementById('drawPalette');
+  COLORS.forEach((c, idx) => {
+    const s = document.createElement('div');
+    s.className = 'swatch' + (idx === 0 ? ' active' : '');
+    s.style.background = c;
+    if (c === '#000000') s.style.border = '2px solid #475569';
+    s.onclick = () => { drawCol = c; document.querySelectorAll('.swatch').forEach(x => x.classList.remove('active')); s.classList.add('active'); };
+    pal.appendChild(s);
+  });
+  document.getElementById('drawCustomColor').oninput = (e) => { drawCol = e.target.value; document.getElementById('btnDrawEraser').classList.remove('primary'); };
+  document.getElementById('btnDrawEraser').onclick = () => {
+    drawCol = '#000000';
+    document.getElementById('btnDrawEraser').classList.add('primary');
+  };
+  document.getElementById('btnDrawClear').onclick = () => { eng.mode = 'canvas'; eng.clearCanvas(); streamOverCloud = false; sendCmd({ clear: true }); };
+  document.getElementById('btnDrawFill').onclick = () => { eng.mode = 'canvas'; eng.fillCanvas(drawCol); streamOverCloud = false; sendCmd({ frame: rgbToB64(eng.canvasBuf) }); };
+
+  // Preview pointer interaction
+  const canvas = document.getElementById('previewCanvas');
+  const ctx = canvas.getContext('2d');
+  let down = false, lastPxKey = '';
+  function handlePtr(e) {
+    const rect = canvas.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width;
+    const ny = (e.clientY - rect.top) / rect.height;
+    if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+    if (currentTab === 'draw' || eng.mode === 'canvas') {
+      const x = Math.floor(nx * 16), y = Math.floor(ny * 16);
+      const key = `${x},${y},${drawCol}`;
+      if (key === lastPxKey) return;
+      lastPxKey = key;
+      eng.mode = 'canvas';
+      eng.setPixel(x, y, drawCol);
+      const n = parseInt(drawCol.slice(1), 16);
+      sendCmd({ pixel: [x, y, (n >> 16) & 255, (n >> 8) & 255, n & 255] });
+    } else {
+      eng.interact(nx, ny);
+    }
+  }
+  canvas.addEventListener('pointerdown', (e) => { down = true; lastPxKey = ''; handlePtr(e); });
+  canvas.addEventListener('pointermove', (e) => { if (down) handlePtr(e); });
+  window.addEventListener('pointerup', () => { down = false; });
+
+  // Photo / GIF
+  let fitMode = 'crop';
+  document.getElementById('btnFitCrop').onclick = () => { fitMode = 'crop'; document.getElementById('btnFitCrop').classList.add('primary'); document.getElementById('btnFitContain').classList.remove('primary'); };
+  document.getElementById('btnFitContain').onclick = () => { fitMode = 'fit'; document.getElementById('btnFitContain').classList.add('primary'); document.getElementById('btnFitCrop').classList.remove('primary'); };
+  function sampleImg(src, sw, sh) {
+    const tmp = document.createElement('canvas'); tmp.width = 16; tmp.height = 16;
+    const tctx = tmp.getContext('2d'); tctx.fillStyle = '#000'; tctx.fillRect(0, 0, 16, 16);
+    const sc = fitMode === 'crop' ? Math.max(16 / sw, 16 / sh) : Math.min(16 / sw, 16 / sh);
+    const dw = sw * sc, dh = sh * sc;
+    tctx.drawImage(src, (16 - dw) / 2, (16 - dh) / 2, dw, dh);
+    const rgba = tctx.getImageData(0, 0, 16, 16).data;
+    const rgb = new Uint8Array(768);
+    for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) { rgb[j] = rgba[i]; rgb[j+1] = rgba[i+1]; rgb[j+2] = rgba[i+2]; }
+    return rgb;
+  }
+  document.getElementById('fileMedia').onchange = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const info = document.getElementById('mediaInfo');
+    if (typeof ImageDecoder !== 'undefined' && file.type === 'image/gif') {
+      const dec = new ImageDecoder({ data: await file.arrayBuffer(), type: 'image/gif' });
+      await dec.tracks.ready;
+      const cnt = Math.min(80, dec.tracks.selectedTrack.frameCount || 1);
+      const frames = [];
+      for (let i = 0; i < cnt; i++) {
+        const res = await dec.decode({ frameIndex: i });
+        frames.push({ rgb: sampleImg(res.image, res.image.displayWidth, res.image.displayHeight), dur: Math.max(80, Math.round((res.image.duration || 120000) / 1000)) });
+        res.image.close();
+      }
+      eng.mediaFrames = frames; eng.mediaIdx = 0; eng.mediaNextTs = performance.now() + frames[0].dur;
+      eng.mode = 'media'; streamOverCloud = true; setStreamBadge();
+      info.textContent = `✅ GIF запущен через облако (${frames.length} кадров)`;
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const rgb = sampleImg(img, img.naturalWidth, img.naturalHeight);
+      eng.canvasBuf.set(rgb); eng.mode = 'canvas'; streamOverCloud = false; setStreamBadge();
+      sendCmd({ frame: rgbToB64(rgb) });
+      URL.revokeObjectURL(url);
+      info.textContent = '✅ Фото отправлено на экран (остаётся в памяти ESP32)!';
+    };
+    img.src = url;
+  };
+
+  // Clock & Text
+  document.getElementById('btnShowClock').onclick = () => {
+    eng.mode = 'clock'; streamOverCloud = false; setStreamBadge(); sendCmd({ mode: 'clock' });
+  };
+  let scrollLetterColors = [];
+  function renderLetterChips() {
+    const txt = (document.getElementById('inScrollText').value || '').trim();
+    const chars = Array.from(txt);
+    const defCol = document.getElementById('colScroll').value;
+    const box = document.getElementById('letterChips');
+    box.innerHTML = '';
+    chars.forEach((ch, idx) => {
+      if (ch === ' ') { const sp = document.createElement('span'); sp.style.width = '10px'; box.appendChild(sp); return; }
+      const b = document.createElement('button');
+      b.type = 'button';
+      const c = scrollLetterColors[idx] || defCol;
+      b.textContent = ch;
+      b.style.cssText = `min-width:30px;height:32px;padding:0 6px;border-radius:8px;border:1.5px solid ${c};background:#0f172a;color:${c};font-weight:800;font-size:14px;cursor:pointer;`;
+      b.onclick = () => { scrollLetterColors[idx] = document.getElementById('colScroll').value; renderLetterChips(); applyScrollText(); };
+      box.appendChild(b);
+    });
+  }
+  function applyScrollText() {
+    eng.setScrollText(document.getElementById('inScrollText').value, document.getElementById('colScroll').value, document.getElementById('slScrollSpd').value, scrollLetterColors);
+    eng.mode = 'text'; streamOverCloud = true; setStreamBadge();
+  }
+  document.getElementById('inScrollText').oninput = () => { renderLetterChips(); if (eng.mode === 'text') applyScrollText(); };
+  document.getElementById('colScroll').oninput = () => { renderLetterChips(); if (eng.mode === 'text') applyScrollText(); };
+  document.getElementById('slScrollSpd').oninput = () => { if (eng.mode === 'text') applyScrollText(); };
+  document.getElementById('btnTextRainbow').onclick = () => {
+    const rb = ['#ef4444','#f97316','#facc15','#22c55e','#38bdf8','#a855f7','#ec4899'];
+    scrollLetterColors = Array.from((document.getElementById('inScrollText').value || '').trim()).map((_, i) => rb[i % rb.length]);
+    renderLetterChips(); applyScrollText();
+  };
+  document.getElementById('btnTextOneCol').onclick = () => { scrollLetterColors = []; renderLetterChips(); applyScrollText(); };
+  document.getElementById('btnShowText').onclick = applyScrollText;
+  renderLetterChips();
+
+  // Notifications
+  document.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => sendCmd({ notify: b.dataset.n, sec: 10 }); });
+  document.getElementById('btnClearNotify').onclick = () => sendCmd({ notify: 'clear' });
+
+  // Render preview (20 FPS) + Cloud frame stream (~8 FPS when non-native mode is active)
+  let lastCloudPush = 0;
+  let tick = 0;
+  setInterval(() => {
+    if (autoHue) {
+      eng.hueShift = (eng.hueShift + 2) % 360;
+      if (tick % 4 === 0) {
+        document.getElementById('slHue').value = eng.hueShift;
+        document.getElementById('valHue').textContent = eng.hueShift + '°';
+      }
+    }
+    const rgb = eng.step();
+    const cw = canvas.width / 16;
+    ctx.fillStyle = '#070a12';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const i = (y * 16 + x) * 3;
+      const r = rgb[i], g = rgb[i+1], b = rgb[i+2];
+      ctx.fillStyle = (r || g || b) ? `rgb(${r},${g},${b})` : '#141c2f';
+      ctx.fillRect(x * cw + 1, y * cw + 1, cw - 2, cw - 2);
+    }
+    const now = performance.now();
+    if (streamOverCloud && client && client.connected && (now - lastCloudPush >= 260)) {
+      lastCloudPush = now;
+      sendCmd({ frame: rgbToB64(rgb) });
+    }
+    tick++;
+    if (eng.mode === 'game' && tick % 4 === 0) {
+      document.getElementById('gScore').textContent = eng.game.score;
+      document.getElementById('gBest').textContent = eng.game.best[eng.game.active] || 0;
+    }
+  }, 50);
+
+  const su = localStorage.getItem('pd_cloud_u'), sp = localStorage.getItem('pd_cloud_p');
+  if (su && sp) connectCloud(su, sp);
+})();
+</script>
+</body>
+</html>
