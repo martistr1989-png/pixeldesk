@@ -167,6 +167,25 @@
     .card { padding:12px; border-radius:14px; margin-bottom:10px; }
     .btn { min-height:38px; }
   }
+    .web-sd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(106px, 1fr)); gap: 10px; }
+    .web-sd-card {
+      background: #0f172a; border: 1px solid #1e2b45; border-radius: 12px;
+      padding: 6px; display: flex; flex-direction: column; gap: 5px; position: relative; cursor: pointer;
+      transition: border-color 0.15s, transform 0.12s;
+    }
+    .web-sd-card:hover { border-color: #38bdf8; transform: translateY(-1px); }
+    .web-sd-card.active { background: #142847; border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56,189,248,0.45); }
+    .web-sd-card.inpl { border-color: #a855f7; }
+    .web-sd-thumb {
+      width: 100%; aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden;
+      background: #050811; border: 1px solid rgba(255,255,255,0.08);
+      display: flex; align-items: center; justify-content: center; position: relative;
+    }
+    .web-sd-thumb canvas, .web-sd-thumb img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+    .web-sd-name { font-size: 11px; font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e2e8f0; }
+    .web-seg { display: inline-flex; gap: 4px; padding: 4px; background: #0b1120; border: 1px solid var(--border); border-radius: 12px; }
+    .web-seg button { border: none; background: transparent; color: var(--muted); padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .web-seg button.active { background: linear-gradient(135deg,#0ea5e9,#6366f1); color: #fff; }
 </style>
 </head>
 <body>
@@ -190,7 +209,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v2.0.0</span></div>
+    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v2.1.1</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -260,31 +279,34 @@
         </div>
       </div>
 
-      <!-- 1.5. MICROSD CARD (DEFAULT MAIN TAB!) -->
+      <!-- 1.5. MICROSD CARD (CLEAN GALLERY-FIRST UX!) -->
       <div class="panel active" id="tab-sd">
-        <div class="card" style="border-color:#0ea5e9;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-            <h3 style="margin:0;">💾 Флешка MicroSD в экране</h3>
-            <span id="webSdPct" style="font-size:12px;font-weight:800;color:#38bdf8;background:#0f172a;padding:3px 9px;border-radius:999px;border:1px solid #243252;">—%</span>
+        <!-- Clean 1-row top toolbar -->
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <div class="web-seg" id="webSdSeg">
+            <button class="active" data-filter="std">📦 Встроенные (100)</button>
+            <button data-filter="mine">⭐ Мои файлы</button>
           </div>
-          <div id="webSdSummary" class="muted" style="margin-bottom:8px;">Ждём данные от экрана...</div>
-          <div style="width:100%;height:14px;background:#0b1120;border-radius:999px;overflow:hidden;border:1px solid var(--border);margin-bottom:6px;position:relative;">
-            <div id="webSdBar" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#38bdf8,#f59e0b);transition:width 0.35s;"></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn ok" id="btnWebOpenUp">➕ Добавить фото / видео</button>
+            <button class="btn" id="btnWebToggleInfo">💾 Память SD</button>
           </div>
-          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:10px;">
-            <span id="webSdUsedLbl">Занято: —</span>
-            <span id="webSdFreeLbl">Свободно: —</span>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <button class="btn primary" id="btnWebSdRefresh">🔄 Обновить список</button>
-            <button class="btn" id="btnWebSdAll">📂 Все файлы карты</button>
-            <button class="btn err" id="btnWebSdClear">🧹 Очистить SD</button>
-          </div>
-          <div class="muted" id="webSdHint">Локальное чтение/очистка флешки работает, когда браузер в одной домашней Wi-Fi сети с экраном (или через Android APK).</div>
         </div>
-        <div class="card" style="border-color:#22c55e;">
-          <h3>📤 Фото, GIF и Видео → сохранить на флешку</h3>
-          <div class="muted" style="margin-bottom:8px;">Выбери фото, GIF или видео (MP4/MOV с ПК или iPhone), задай название и поворот — файл сохранится в базу на MicroSD!</div>
+
+        <!-- Clean 1-row playback bar -->
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+          <button class="btn primary" id="btnWebPlAll">▶️ Все по кругу</button>
+          <button class="btn" id="btnWebPlShuf">🔀 Случайно</button>
+          <button class="btn" id="btnWebTogglePl">☑️ Выбрать плейлист</button>
+          <button class="btn" id="btnWebPlNext">⏭️ След.</button>
+        </div>
+
+        <!-- Collapsible Uploader Card (hidden until "➕ Добавить") -->
+        <div class="card hidden" id="webUploadCard" style="border-color:#22c55e;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;">📤 Добавить фото, GIF или видео на флешку</h3>
+            <button class="btn" id="btnWebCloseUp" style="padding:4px 10px;">✕</button>
+          </div>
           <button class="btn primary" id="btnWebSdIphone" style="width:100%;margin-bottom:10px;">📱 Загрузить с iPhone / Safari напрямую (без HTTPS-блокировки)</button>
           <input id="inWebSdName" type="text" placeholder="Название анимации (например: Кот или Салют)" />
           <input type="file" id="fileWebSdUp" accept="image/*,video/*,.pdv" />
@@ -316,34 +338,50 @@
           <div id="webSdUpStatus" class="muted">Файл не выбран</div>
           <video id="webSdHiddenVid" playsinline muted style="display:none;"></video>
         </div>
-        <div class="card" style="border-color:#a855f7;">
-          <h3>📋 Плейлисты и порядок воспроизведения</h3>
-          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
-            <span class="muted" style="white-space:nowrap;">⏱️ Смена клипа:</span>
-            <select id="selWebPlSec" style="margin:0;padding:8px 10px;font-size:12px;">
-              <option value="10">каждые 10 сек</option>
-              <option value="20" selected>каждые 20 сек</option>
-              <option value="30">каждые 30 сек</option>
-              <option value="60">каждую 1 мин</option>
-              <option value="120">каждые 2 мин</option>
+
+        <!-- Collapsible Playlist Builder (hidden until "☑️ Выбрать плейлист") -->
+        <div class="card hidden" id="webPlCard" style="border-color:#a855f7;">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+            <span class="muted">⏱️ Смена:</span>
+            <select id="selWebPlSec" style="margin:0;padding:7px 10px;font-size:12px;width:auto;">
+              <option value="10">10 сек</option>
+              <option value="20" selected>20 сек</option>
+              <option value="30">30 сек</option>
+              <option value="60">1 мин</option>
+              <option value="120">2 мин</option>
             </select>
+            <button class="btn ok" id="btnWebPlSel">▶️ Играть выбранные (0)</button>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-            <button class="btn primary" id="btnWebPlAll">▶️ Играть ВСЕ</button>
-            <button class="btn" id="btnWebPlShuf">🔀 Перемешать</button>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:8px;">
-            <button class="btn ok" id="btnWebPlSel">📋 Выбранные (0)</button>
-            <button class="btn" id="btnWebPlNext">⏭️ След.</button>
-          </div>
-          <div id="webPlOrderBox" class="muted" style="font-size:11px;line-height:1.5;">Отмечай галочкой ☑️ нужные клипы ниже — они выстроятся в твой плейлист!</div>
+          <div id="webPlOrderBox" class="muted" style="font-size:11px;line-height:1.5;">Кликай по превью ниже, чтобы добавить их в свой плейлист</div>
         </div>
-        <div class="card">
-          <h3>🎬 База анимаций на флешке (30 FPS автономно)</h3>
-          <div class="muted" style="margin-bottom:8px;">☑️ в плейлист • клик — играть • 🔄 поворот • 🗑️ удалить</div>
-          <div id="webSdClips" style="display:flex;flex-direction:column;gap:8px;"></div>
+
+        <!-- Collapsible SD Memory & Cloud Restore Card (hidden until "💾 Память SD") -->
+        <div class="card hidden" id="webSdInfoCard" style="border-color:#0ea5e9;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <h3 style="margin:0;">💾 Память и восстановление MicroSD</h3>
+            <span id="webSdPct" style="font-size:12px;font-weight:800;color:#38bdf8;background:#0f172a;padding:3px 9px;border-radius:999px;border:1px solid #243252;">—%</span>
+          </div>
+          <div id="webSdSummary" class="muted" style="margin-bottom:8px;">Ждём данные от экрана...</div>
+          <div style="width:100%;height:12px;background:#0b1120;border-radius:999px;overflow:hidden;border:1px solid var(--border);margin-bottom:6px;">
+            <div id="webSdBar" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#38bdf8,#f59e0b);transition:width 0.35s;"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:10px;">
+            <span id="webSdUsedLbl">Занято: —</span>
+            <span id="webSdFreeLbl">Свободно: —</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <button class="btn primary" id="btnWebRestorePack">☁️ Восстановить 100 базовых анимаций на флешку</button>
+            <button class="btn" id="btnWebSdRefresh">🔄 Обновить</button>
+            <button class="btn" id="btnWebSdAll">📂 Все файлы</button>
+            <button class="btn err" id="btnWebSdClear">🧹 Очистить SD</button>
+          </div>
+          <div class="muted" id="webSdHint">Если вставил новую чистую флешку — нажми «☁️ Восстановить 100 базовых анимаций», и они сами загрузятся с сервера на карту!</div>
         </div>
-        <div class="card hidden" id="webSdRootCard">
+
+        <!-- MAIN VISUAL GALLERY GRID -->
+        <div id="webSdClips" class="web-sd-grid"></div>
+
+        <div class="card hidden" id="webSdRootCard" style="margin-top:12px;">
           <h3>📂 Корневые файлы и папки карты</h3>
           <div id="webSdRoot" class="muted" style="line-height:1.7;"></div>
         </div>
@@ -793,87 +831,158 @@
     sendCmd({ pl_next: true });
     fetch(`http://${lastDevIp}/sd/next`).then(() => setTimeout(() => loadWebSd(webSdShowAll), 300)).catch(() => {});
   };
+  let webSdFilter = 'std';
+  let webPlMode = false;
+  let lastWebSdData = null;
+  document.querySelectorAll('#webSdSeg button').forEach(b => {
+    b.onclick = () => {
+      webSdFilter = b.dataset.filter;
+      document.querySelectorAll('#webSdSeg button').forEach(x => x.classList.toggle('active', x === b));
+      if (lastWebSdData) renderWebSdData(lastWebSdData.d, lastWebSdData.loc);
+    };
+  });
+  document.getElementById('btnWebOpenUp').onclick = () => document.getElementById('webUploadCard').classList.toggle('hidden');
+  document.getElementById('btnWebCloseUp').onclick = () => document.getElementById('webUploadCard').classList.add('hidden');
+  document.getElementById('btnWebToggleInfo').onclick = () => document.getElementById('webSdInfoCard').classList.toggle('hidden');
+  document.getElementById('btnWebTogglePl').onclick = () => {
+    webPlMode = !webPlMode;
+    document.getElementById('webPlCard').classList.toggle('hidden', !webPlMode);
+    document.getElementById('btnWebTogglePl').classList.toggle('primary', webPlMode);
+    if (lastWebSdData) renderWebSdData(lastWebSdData.d, lastWebSdData.loc);
+  };
+  document.getElementById('btnWebRestorePack').onclick = async () => {
+    const hint = document.getElementById('webSdHint');
+    if (!confirm('Загрузить 100 стандартных 30 FPS анимаций с сервера на флешку экрана?')) return;
+    hint.textContent = '⏳ Скачиваю базовый пакет (5.3 МБ)...';
+    try {
+      const r = await fetch('./pack100.bin');
+      if (!r.ok) throw new Error('Файл pack100.bin не найден на сервере');
+      const ab = await r.arrayBuffer();
+      const dv = new DataView(ab);
+      const idxLen = dv.getUint32(0, true);
+      const man = JSON.parse(new TextDecoder().decode(new Uint8Array(ab, 4, idxLen)));
+      const dataStart = 4 + idxLen;
+      const items = man.items || [];
+      let okCnt = 0;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        hint.textContent = `☁️ Запись ${i + 1} / ${items.length}: ${it.title}...`;
+        const slice = new Uint8Array(ab, dataStart + it.off, it.size);
+        const fd = new FormData();
+        fd.append('file', new Blob([slice]), it.file);
+        const up = await fetch(`http://${lastDevIp}/sd/upload?name=${encodeURIComponent(it.file)}`, { method: 'POST', body: fd });
+        if (up.ok) okCnt++;
+      }
+      hint.textContent = `✅ Восстановлено ${okCnt} / ${items.length} базовых анимаций на флешку!`;
+      loadWebSd(false);
+    } catch (e) {
+      hint.textContent = '⚠️ Браузер блокирует запись с HTTPS на локальный IP — нажми «☁️ Восстановить 100 базовых» в Android-приложении!';
+    }
+  };
+
   function renderWebSdData(d, isLocal) {
+    lastWebSdData = { d, loc: isLocal };
     const sum = document.getElementById('webSdSummary');
     const bar = document.getElementById('webSdBar');
     const list = document.getElementById('webSdClips');
     const rCard = document.getElementById('webSdRootCard');
     const rList = document.getElementById('webSdRoot');
-    if (!d.ok) { sum.textContent = '⚠️ Флешка не найдена на экране'; return; }
+    if (!d.ok) {
+      sum.textContent = '⚠️ Флешка не найдена на экране';
+      list.innerHTML = '<div class="muted" style="grid-column:1/-1;padding:18px;text-align:center;">⚠️ Флешка не найдена. Переткни питание экрана или проверь карту FAT32.</div>';
+      return;
+    }
     const total = d.mb || 0, used = d.used || 0, free = Math.max(0, total - used);
     const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
-    sum.innerHTML = `✅ Карта: <b>${(total/1024).toFixed(1)} ГБ</b> (${total} МБ)${d.active ? ' • Играет: <b>' + d.active + '</b>' : ''} ${isLocal ? '• 🏠 Wi-Fi' : '• 🌐 Облако'}`;
+    const allClips = d.clips || [];
+    const stdClips = allClips.filter(c => /^\d{2,3}_/.test(c.name));
+    const mineClips = allClips.filter(c => !/^\d{2,3}_/.test(c.name));
+    sum.innerHTML = `✅ Карта: <b>${(total/1024).toFixed(1)} ГБ</b> • Встроенных: <b>${stdClips.length}</b> • Моих: <b>${mineClips.length}</b> ${isLocal ? '• 🏠 Wi-Fi' : '• 🌐 Облако'}`;
     bar.style.width = pct + '%';
     document.getElementById('webSdPct').textContent = pct + '%';
     document.getElementById('webSdUsedLbl').textContent = `Занято: ${(used/1024).toFixed(2)} ГБ (${used} МБ)`;
     document.getElementById('webSdFreeLbl').textContent = `Свободно: ${(free/1024).toFixed(2)} ГБ (${free} МБ)`;
-    const clips = d.clips || [];
+
+    const clips = webSdFilter === 'mine' ? mineClips : stdClips;
     list.innerHTML = '';
-    if (!clips.length) list.innerHTML = '<div class="muted">Клипов (.pdv) пока нет</div>';
+    if (!clips.length) {
+      list.innerHTML = webSdFilter === 'mine'
+        ? '<div class="muted" style="grid-column:1/-1;padding:20px;text-align:center;">Твоих файлов пока нет — нажми <b>«➕ Добавить фото / видео»</b> сверху!</div>'
+        : '<div class="muted" style="grid-column:1/-1;padding:20px;text-align:center;">Базовых анимаций пока нет — открой <b>«💾 Память SD»</b> и нажми <b>«☁️ Восстановить 100 базовых»</b>.</div>';
+    }
+    const stdMap = window.SD_STD_THUMBS || {};
+    const metaMap = window.SD_STD_META || {};
     clips.sort((a,b) => a.name.localeCompare(b.name)).forEach(c => {
-      const row = document.createElement('div');
+      const card = document.createElement('div');
       const active = d.active === c.name;
       const inPl = webPlSel.includes(c.name);
-      row.style.cssText = `display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:${active ? '#142847' : '#0f172a'};border:1px solid ${active ? '#38bdf8' : (inPl ? '#a855f7' : '#243252')};`;
-      const kb = Math.max(1, Math.round((c.size || 0) / 1024));
-      const title = c.name.replace(/\.pdv$/i, '').replace(/^\d+_/, '').replace(/_/g, ' ');
-      const chk = document.createElement('input');
-      chk.type = 'checkbox'; chk.checked = inPl;
-      chk.style.cssText = 'width:19px;height:19px;margin:0;accent-color:#a855f7;flex-shrink:0;';
-      chk.onchange = () => {
-        if (chk.checked) { if (!webPlSel.includes(c.name)) webPlSel.push(c.name); }
-        else { webPlSel = webPlSel.filter(x => x !== c.name); }
-        row.style.borderColor = active ? '#38bdf8' : (chk.checked ? '#a855f7' : '#243252');
-        renderWebPlOrder();
-      };
-      row.appendChild(chk);
-      const thumbWrap = document.createElement('div');
-      thumbWrap.style.cssText = 'width:40px;height:40px;border-radius:8px;overflow:hidden;background:#050811;border:1px solid #243252;flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;';
-      const stdMap = window.SD_STD_THUMBS || {};
+      card.className = 'web-sd-card' + (active ? ' active' : (inPl ? ' inpl' : ''));
+      const title = (metaMap[c.name] && metaMap[c.name].t) || c.name.replace(/\.pdv$/i, '').replace(/^\d+_/, '').replace(/_/g, ' ');
+
+      const tw = document.createElement('div');
+      tw.className = 'web-sd-thumb';
       if (stdMap[c.name]) {
         const cv = document.createElement('canvas'); cv.width = 16; cv.height = 16;
-        cv.style.cssText = 'width:100%;height:100%;image-rendering:pixelated;';
         const g = cv.getContext('2d'), im = g.createImageData(16, 16), bin = atob(stdMap[c.name]);
         for (let i = 0, j = 0; i < 256 && j + 2 < bin.length; i++, j += 3) {
           im.data[i*4] = bin.charCodeAt(j); im.data[i*4+1] = bin.charCodeAt(j+1); im.data[i*4+2] = bin.charCodeAt(j+2); im.data[i*4+3] = 255;
         }
         g.putImageData(im, 0, 0);
-        thumbWrap.appendChild(cv);
+        tw.appendChild(cv);
       } else {
-        thumbWrap.textContent = '🎬';
+        tw.textContent = '🎬';
       }
-      thumbWrap.onclick = () => {
+      if (active) {
+        const b = document.createElement('span');
+        b.style.cssText = 'position:absolute;top:4px;left:4px;font-size:10px;background:rgba(11,15,26,0.85);color:#38bdf8;padding:2px 6px;border-radius:999px;font-weight:700;';
+        b.textContent = '▶️';
+        tw.appendChild(b);
+      }
+      if (webPlMode) {
+        const chk = document.createElement('input');
+        chk.type = 'checkbox'; chk.checked = inPl;
+        chk.style.cssText = 'position:absolute;top:4px;right:4px;width:18px;height:18px;margin:0;accent-color:#a855f7;';
+        chk.onclick = (e) => e.stopPropagation();
+        chk.onchange = () => {
+          if (chk.checked) { if (!webPlSel.includes(c.name)) webPlSel.push(c.name); }
+          else { webPlSel = webPlSel.filter(x => x !== c.name); }
+          card.className = 'web-sd-card' + (active ? ' active' : (chk.checked ? ' inpl' : ''));
+          renderWebPlOrder();
+        };
+        tw.appendChild(chk);
+      } else if (webSdFilter === 'mine') {
+        const del = document.createElement('button');
+        del.style.cssText = 'position:absolute;bottom:4px;right:4px;width:22px;height:22px;border:none;border-radius:6px;background:rgba(239,68,68,0.85);color:#fff;font-size:11px;cursor:pointer;';
+        del.textContent = '✕';
+        del.onclick = (e) => {
+          e.stopPropagation();
+          if (!confirm('Удалить «' + title + '» с флешки?')) return;
+          sendCmd({ sd_del: c.name });
+          fetch(`http://${lastDevIp}/sd/delete?name=${encodeURIComponent(c.name)}`, { method: 'POST' }).catch(() => {});
+        };
+        tw.appendChild(del);
+      }
+      card.appendChild(tw);
+
+      const nm = document.createElement('div');
+      nm.className = 'web-sd-name';
+      nm.textContent = title;
+      card.appendChild(nm);
+
+      card.onclick = () => {
+        if (webPlMode) {
+          const idx = webPlSel.indexOf(c.name);
+          if (idx >= 0) webPlSel.splice(idx, 1); else webPlSel.push(c.name);
+          card.className = 'web-sd-card' + (active ? ' active' : (webPlSel.includes(c.name) ? ' inpl' : ''));
+          const box = card.querySelector('input[type="checkbox"]'); if (box) box.checked = webPlSel.includes(c.name);
+          renderWebPlOrder();
+          return;
+        }
         streamOverCloud = false; setStreamBadge();
         sendCmd({ mode: 'sd', clip: c.name });
         fetch(`http://${lastDevIp}/sd/play?name=${encodeURIComponent(c.name)}`).catch(() => {});
       };
-      row.appendChild(thumbWrap);
-      const info = document.createElement('div');
-      info.style.cssText = 'flex:1;cursor:pointer;min-width:0;';
-      info.innerHTML = `<div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${active ? '▶️ ' : '🎬 '}${title}</div><div class="muted">${c.name} • ${kb} КБ • 30 FPS с MicroSD</div>`;
-      info.onclick = () => {
-        streamOverCloud = false; setStreamBadge();
-        sendCmd({ mode: 'sd', clip: c.name });
-        fetch(`http://${lastDevIp}/sd/play?name=${encodeURIComponent(c.name)}`).catch(() => {});
-      };
-      row.appendChild(info);
-      const rotBtn = document.createElement('button');
-      rotBtn.className = 'btn'; rotBtn.textContent = '🔄'; rotBtn.style.padding = '7px 10px';
-      rotBtn.onclick = () => {
-        eng.rotation = (eng.rotation + 90) % 360;
-        document.getElementById('btnRot').textContent = `🔄 Поворот: ${eng.rotation}°`;
-        sendCmd({ rot: eng.rotation });
-      };
-      row.appendChild(rotBtn);
-      const del = document.createElement('button');
-      del.className = 'btn err'; del.textContent = '🗑️'; del.style.padding = '7px 10px';
-      del.onclick = () => {
-        if (!confirm('Удалить ' + c.name + ' с флешки?')) return;
-        sendCmd({ sd_del: c.name });
-        fetch(`http://${lastDevIp}/sd/delete?name=${encodeURIComponent(c.name)}`, { method: 'POST' }).catch(() => {});
-      };
-      row.appendChild(del);
-      list.appendChild(row);
+      list.appendChild(card);
     });
     if (isLocal && webSdShowAll && d.root && d.root.length) {
       rCard.classList.remove('hidden');
