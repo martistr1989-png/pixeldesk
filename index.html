@@ -190,7 +190,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v1.4</span></div>
+    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v1.4.1</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -265,10 +265,17 @@
       <!-- 1.5. MICROSD CARD -->
       <div class="panel" id="tab-sd">
         <div class="card" style="border-color:#0ea5e9;">
-          <h3>💾 Флешка MicroSD в экране</h3>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <h3 style="margin:0;">💾 Флешка MicroSD в экране</h3>
+            <span id="webSdPct" style="font-size:12px;font-weight:800;color:#38bdf8;background:#0f172a;padding:3px 9px;border-radius:999px;border:1px solid #243252;">—%</span>
+          </div>
           <div id="webSdSummary" class="muted" style="margin-bottom:8px;">Ждём данные от экрана...</div>
-          <div style="width:100%;height:10px;background:#0b1120;border-radius:999px;overflow:hidden;border:1px solid var(--border);margin-bottom:10px;">
-            <div id="webSdBar" style="height:100%;width:0%;background:linear-gradient(90deg,#38bdf8,#6366f1);transition:width 0.3s;"></div>
+          <div style="width:100%;height:14px;background:#0b1120;border-radius:999px;overflow:hidden;border:1px solid var(--border);margin-bottom:6px;position:relative;">
+            <div id="webSdBar" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#38bdf8,#f59e0b);transition:width 0.35s;"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:10px;">
+            <span id="webSdUsedLbl">Занято: —</span>
+            <span id="webSdFreeLbl">Свободно: —</span>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
             <button class="btn primary" id="btnWebSdRefresh">🔄 Обновить список</button>
@@ -598,9 +605,17 @@
           if (typeof st.sd_ok === 'boolean') {
             const sum = document.getElementById('webSdSummary');
             if (sum && !sdLocalLoaded) {
+              const tot = st.sd_mb || 0, used = st.sd_used || 0, free = Math.max(0, tot - used);
+              const pct = tot > 0 ? Math.min(100, Math.round((used / tot) * 100)) : 0;
               sum.innerHTML = st.sd_ok
-                ? `✅ Флешка подключена: <b>${(st.sd_mb/1024).toFixed(1)} ГБ</b> (${st.sd_mb} МБ)${st.sd_clip ? ' • Играет: <b>' + st.sd_clip + '</b>' : ''}`
+                ? `✅ Флешка подключена: <b>${(tot/1024).toFixed(1)} ГБ</b> (${tot} МБ)${st.sd_clip ? ' • Играет: <b>' + st.sd_clip + '</b>' : ''}`
                 : '⚠️ Флешка MicroSD не обнаружена';
+              if (st.sd_ok && tot > 0) {
+                document.getElementById('webSdBar').style.width = pct + '%';
+                document.getElementById('webSdPct').textContent = pct + '%';
+                document.getElementById('webSdUsedLbl').textContent = `Занято: ${(used/1024).toFixed(2)} ГБ (${used} МБ)`;
+                document.getElementById('webSdFreeLbl').textContent = `Свободно: ${(free/1024).toFixed(2)} ГБ (${free} МБ)`;
+              }
             }
           }
           eng.powered = st.pwr !== false;
@@ -666,8 +681,11 @@
       if (!d.ok) { sum.textContent = '⚠️ Флешка не найдена на экране'; return; }
       const total = d.mb || 0, used = d.used || 0, free = Math.max(0, total - used);
       const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
-      sum.innerHTML = `✅ Карта: <b>${(total/1024).toFixed(1)} ГБ</b> (${total} МБ) • Занято: <b>${used} МБ</b> (${pct}%) • Свободно: <b style="color:#4ade80">${free} МБ</b>`;
+      sum.innerHTML = `✅ Карта: <b>${(total/1024).toFixed(1)} ГБ</b> (${total} МБ)${d.active ? ' • Играет: <b>' + d.active + '</b>' : ''}`;
       bar.style.width = pct + '%';
+      document.getElementById('webSdPct').textContent = pct + '%';
+      document.getElementById('webSdUsedLbl').textContent = `Занято: ${(used/1024).toFixed(2)} ГБ (${used} МБ)`;
+      document.getElementById('webSdFreeLbl').textContent = `Свободно: ${(free/1024).toFixed(2)} ГБ (${free} МБ)`;
       const clips = d.clips || [];
       list.innerHTML = '';
       if (!clips.length) list.innerHTML = '<div class="muted">Клипов (.pdv) пока нет</div>';

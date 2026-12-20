@@ -221,6 +221,19 @@
       this.fireworks = [];
       this.comets = [];
       this.confetti = Array.from({ length: 24 }, () => ({ x: Math.random() * w, y: Math.random() * h, vy: 2 + Math.random() * 4, c: hsvToRgb(Math.random(), 0.9, 1) }));
+      // Natural Rain & Random Storm Lightning state
+      this.rainDrops = Array.from({ length: Math.max(10, Math.round(w * 0.75)) }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vy: 5.5 + Math.random() * 5.5,
+        len: 2 + ((Math.random() * 2) | 0),
+        b: 0.55 + Math.random() * 0.45
+      }));
+      this.rainSplashes = [];
+      this.stormNextMs = performance.now() + 2500 + Math.random() * 3500;
+      this.stormFlash = 0;
+      this.stormBolt = [];
+      this.stormDouble = false;
       // Eyes autonomous target
       this.eyeX = 0.5;
       this.eyeY = 0.5;
@@ -1604,16 +1617,81 @@
 
         case 'rain':
         case 'lightning': {
-          for (let x = 0; x < w; x++) {
-            const y = ((t * (7 + (x % 4) * 2) + x * 5) % h) | 0;
-            this._put(buf, x, y, 40, 140, 255);
-            if (y > 0) this._put(buf, x, y - 1, 15, 50, 120);
+          const isStorm = id === 'lightning';
+          // Subtle moody night-sky tint during storm
+          if (isStorm) {
+            for (let y = 0; y < 3; y++) for (let x = 0; x < w; x++) {
+              const cloud = 0.4 + 0.6 * Math.sin(x * 0.45 + t * 0.6 + y);
+              this._put(buf, x, y, 8 * cloud, 12 * cloud, 28 * cloud);
+            }
           }
-          if (id === 'lightning' && Math.sin(t * 17) > 0.94) {
-            let bx = (w / 2) | 0;
-            for (let y = 0; y < h; y++) {
-              this._put(buf, bx, y, 255, 255, 220);
-              bx = clamp(bx + (((Math.sin(y * 9 + t * 30) > 0) ? 1 : -1)), 1, w - 2);
+          // Natural falling rain drops with soft tails & bottom splashes
+          for (const d of this.rainDrops) {
+            d.y += d.vy * dt * (isStorm ? 1.15 : 0.85);
+            if (isStorm) d.x += 0.9 * dt;
+            if (d.x >= w) d.x -= w;
+            if (d.y >= h) {
+              if (Math.random() < 0.45 && this.rainSplashes.length < 10) {
+                this.rainSplashes.push({ x: d.x | 0, life: 1.0 });
+              }
+              d.y = -Math.random() * 4;
+              d.x = Math.random() * w;
+              d.vy = 5.5 + Math.random() * 5.5;
+            }
+            const ix = d.x | 0, iy = d.y | 0;
+            for (let k = 0; k < d.len; k++) {
+              const py = iy - k;
+              if (py >= 0 && py < h) {
+                const fade = (1 - k / (d.len + 0.5)) * d.b;
+                this._add(buf, ix, py, 35 * fade, 130 * fade, 255 * fade);
+              }
+            }
+          }
+          for (const sp of this.rainSplashes) {
+            sp.life -= dt * 3.8;
+            if (sp.life > 0) {
+              this._add(buf, sp.x - 1, h - 1, 30 * sp.life, 100 * sp.life, 190 * sp.life);
+              this._add(buf, sp.x + 1, h - 1, 30 * sp.life, 100 * sp.life, 190 * sp.life);
+            }
+          }
+          this.rainSplashes = this.rainSplashes.filter(s => s.life > 0);
+
+          // Rare, natural random lightning strike + brief sky flash (every 3.5..8 sec)
+          if (isStorm) {
+            if (now >= this.stormNextMs) {
+              this.stormFlash = 1.0;
+              // Generate jagged bolt from random top column
+              this.stormBolt = [];
+              let bx = 2 + ((Math.random() * Math.max(1, w - 4)) | 0);
+              for (let y = 0; y < h; y++) {
+                this.stormBolt.push({ x: bx, y });
+                if (Math.random() < 0.55) bx = clamp(bx + (Math.random() < 0.5 ? -1 : 1), 1, w - 2);
+              }
+              if (!this.stormDouble && Math.random() < 0.35) {
+                // Realistic quick second flicker 180-320ms later
+                this.stormDouble = true;
+                this.stormNextMs = now + 180 + Math.random() * 160;
+              } else {
+                this.stormDouble = false;
+                this.stormNextMs = now + (3500 + Math.random() * 4800) / Math.max(0.4, this.animSpeed);
+              }
+            }
+            if (this.stormFlash > 0.02) {
+              const fl = this.stormFlash;
+              // Soft sky ambient flash (not blinding solid white)
+              const amb = Math.pow(fl, 2.2) * 85;
+              for (let i = 0; i < buf.length; i += 3) {
+                buf[i] = Math.min(255, buf[i] + amb * 0.85);
+                buf[i + 1] = Math.min(255, buf[i + 1] + amb * 0.92);
+                buf[i + 2] = Math.min(255, buf[i + 2] + amb * 1.15);
+              }
+              // Bright core bolt + cyan-violet glow
+              for (const pt of this.stormBolt) {
+                this._add(buf, pt.x - 1, pt.y, 60 * fl, 90 * fl, 180 * fl);
+                this._add(buf, pt.x + 1, pt.y, 60 * fl, 90 * fl, 180 * fl);
+                this._put(buf, pt.x, pt.y, 240 * fl, 248 * fl, 255 * fl);
+              }
+              this.stormFlash = Math.max(0, this.stormFlash - dt * 4.2);
             }
           }
           break;
