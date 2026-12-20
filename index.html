@@ -190,7 +190,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v1.4.1</span></div>
+    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v1.8.1</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -244,7 +244,7 @@
         <button class="tab" data-tab="sd">💾 Флешка SD</button>
         <button class="tab" data-tab="games">🎮 Игры (6)</button>
         <button class="tab" data-tab="draw">🎨 Рисовалка</button>
-        <button class="tab" data-tab="media">🖼️ Фото / GIF</button>
+        <button class="tab" data-tab="media">🎬 Фото и видео</button>
         <button class="tab" data-tab="text">💬 Текст / Часы</button>
         <button class="tab" data-tab="notify">🔔 Уведомления</button>
         <button class="tab" data-tab="cfg">⚙️ Устройство</button>
@@ -284,8 +284,65 @@
           </div>
           <div class="muted" id="webSdHint">Локальное чтение/очистка флешки работает, когда браузер в одной домашней Wi-Fi сети с экраном (или через Android APK).</div>
         </div>
+        <div class="card" style="border-color:#22c55e;">
+          <h3>📤 Фото, GIF и Видео → сохранить на флешку</h3>
+          <div class="muted" style="margin-bottom:8px;">Выбери фото, GIF или видео (MP4/MOV с ПК или iPhone), задай название и поворот — файл сохранится в базу на MicroSD!</div>
+          <button class="btn primary" id="btnWebSdIphone" style="width:100%;margin-bottom:10px;">📱 Загрузить с iPhone / Safari напрямую (без HTTPS-блокировки)</button>
+          <input id="inWebSdName" type="text" placeholder="Название анимации (например: Кот или Салют)" />
+          <input type="file" id="fileWebSdUp" accept="image/*,video/*,.pdv" />
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+            <button class="btn" id="btnWebSdRot">🔄 Поворот: 0°</button>
+            <button class="btn" id="btnWebSdFit">✂️ Обрезать</button>
+          </div>
+          <div id="webTrimBox" class="hidden" style="background:#0f172a;border:1px solid #243252;border-radius:12px;padding:10px;margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;">
+              <b>✂️ Отрезок видео</b>
+              <span id="webTrimInfo" style="color:#38bdf8;font-weight:700;">0:00 → 0:15 (0:15)</span>
+            </div>
+            <div style="width:100%;height:10px;background:#070a12;border-radius:999px;position:relative;overflow:hidden;border:1px solid #243252;margin-bottom:8px;">
+              <div id="webTrimWin" style="position:absolute;top:0;bottom:0;left:0%;width:100%;background:linear-gradient(90deg,#22c55e,#38bdf8);border-radius:999px;"></div>
+            </div>
+            <div class="sl" style="margin-bottom:6px;">
+              <span>⏩ Старт</span>
+              <input type="range" id="slWebStart" min="0" max="0" step="1" value="0" />
+              <b id="valWebStart">0:00</b>
+            </div>
+            <div class="sl" style="margin-bottom:4px;">
+              <span>⏱️ Длина</span>
+              <input type="range" id="slWebDur" min="1" max="180" step="1" value="15" />
+              <b id="valWebDur">0:15</b>
+            </div>
+            <div id="webTrimEst" class="muted">Размер на SD: ~180 КБ • 16×16</div>
+          </div>
+          <button class="btn ok full" id="btnWebSdSave" style="margin-bottom:8px;">💾 Сохранить на флешку</button>
+          <div id="webSdUpStatus" class="muted">Файл не выбран</div>
+          <video id="webSdHiddenVid" playsinline muted style="display:none;"></video>
+        </div>
+        <div class="card" style="border-color:#a855f7;">
+          <h3>📋 Плейлисты и порядок воспроизведения</h3>
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+            <span class="muted" style="white-space:nowrap;">⏱️ Смена клипа:</span>
+            <select id="selWebPlSec" style="margin:0;padding:8px 10px;font-size:12px;">
+              <option value="10">каждые 10 сек</option>
+              <option value="20" selected>каждые 20 сек</option>
+              <option value="30">каждые 30 сек</option>
+              <option value="60">каждую 1 мин</option>
+              <option value="120">каждые 2 мин</option>
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+            <button class="btn primary" id="btnWebPlAll">▶️ Играть ВСЕ</button>
+            <button class="btn" id="btnWebPlShuf">🔀 Перемешать</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:8px;">
+            <button class="btn ok" id="btnWebPlSel">📋 Выбранные (0)</button>
+            <button class="btn" id="btnWebPlNext">⏭️ След.</button>
+          </div>
+          <div id="webPlOrderBox" class="muted" style="font-size:11px;line-height:1.5;">Отмечай галочкой ☑️ нужные клипы ниже — они выстроятся в твой плейлист!</div>
+        </div>
         <div class="card">
-          <h3>🎬 Клипы на флешке (30 FPS автономно)</h3>
+          <h3>🎬 База анимаций на флешке (30 FPS автономно)</h3>
+          <div class="muted" style="margin-bottom:8px;">☑️ в плейлист • клик — играть • 🔄 поворот • 🗑️ удалить</div>
           <div id="webSdClips" style="display:flex;flex-direction:column;gap:8px;"></div>
         </div>
         <div class="card hidden" id="webSdRootCard">
@@ -574,6 +631,7 @@
       document.getElementById('cloudDot').className = 'dot on';
       document.getElementById('cloudTxt').textContent = 'Облако OK';
       client.subscribe(`pixeldeck/v1/${acctHash}/+/state`);
+      client.subscribe(`pixeldeck/v1/${acctHash}/+/sdlist`);
       client.subscribe(`pixeldeck/v1/${acctHash}/control`);
       renderControlBar();
     });
@@ -593,6 +651,19 @@
               setStreamBadge();
             }
             renderControlBar();
+          }
+          return;
+        }
+        if (topic.endsWith('/sdlist')) {
+          const sd = JSON.parse(payload.toString());
+          if (sd && typeof sd.ok === 'boolean') {
+            renderWebSdData({
+              ok: sd.ok,
+              mb: sd.mb || 0,
+              used: sd.used || 0,
+              active: sd.active || '',
+              clips: (sd.clips || []).map(c => ({ name: c.n || c.name, size: c.s || c.size || 0 }))
+            }, false);
           }
           return;
         }
@@ -663,61 +734,139 @@
     };
   });
 
-  // MicroSD Manager (direct local Wi-Fi when on home LAN + Cloud play)
+  // MicroSD Manager + Playlists (direct local Wi-Fi when on home LAN + Cloud play)
   let lastDevIp = '192.168.1.77';
   let webSdShowAll = false;
   let sdLocalLoaded = false;
-  async function loadWebSd(showAll) {
-    webSdShowAll = !!showAll;
+  let webPlSel = [];
+  function renderWebPlOrder() {
+    const btn = document.getElementById('btnWebPlSel');
+    const box = document.getElementById('webPlOrderBox');
+    btn.textContent = `📋 Выбранные (${webPlSel.length})`;
+    if (!webPlSel.length) {
+      box.textContent = 'Отмечай галочкой ☑️ нужные клипы ниже — они выстроятся в твой плейлист!';
+      return;
+    }
+    box.innerHTML = '';
+    webPlSel.forEach((nm, idx) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:4px;background:#0f172a;padding:5px 8px;border-radius:8px;border:1px solid #243252;';
+      const title = nm.replace(/\.pdv$/i, '').replace(/^\d+_/, '').replace(/_/g, ' ');
+      row.innerHTML = `<span style="color:#38bdf8;font-weight:800;">${idx + 1}.</span><span style="flex:1;color:#f1f5f9;">${title}</span>`;
+      const up = document.createElement('button'); up.className = 'btn'; up.textContent = '⬆️'; up.style.padding = '3px 7px';
+      up.onclick = () => { if (idx > 0) { [webPlSel[idx-1], webPlSel[idx]] = [webPlSel[idx], webPlSel[idx-1]]; renderWebPlOrder(); } };
+      const dn = document.createElement('button'); dn.className = 'btn'; dn.textContent = '⬇️'; dn.style.padding = '3px 7px';
+      dn.onclick = () => { if (idx < webPlSel.length - 1) { [webPlSel[idx+1], webPlSel[idx]] = [webPlSel[idx], webPlSel[idx+1]]; renderWebPlOrder(); } };
+      row.appendChild(up); row.appendChild(dn);
+      box.appendChild(row);
+    });
+  }
+  document.getElementById('btnWebPlAll').onclick = () => {
+    const sec = parseInt(document.getElementById('selWebPlSec').value) || 20;
+    streamOverCloud = false; setStreamBadge();
+    sendCmd({ pl_all: true, shuffle: false, pl_sec: sec });
+    fetch(`http://${lastDevIp}/sd/playlist?mode=all&shuffle=0&sec=${sec}`, { method: 'POST' }).catch(() => {});
+  };
+  document.getElementById('btnWebPlShuf').onclick = () => {
+    const sec = parseInt(document.getElementById('selWebPlSec').value) || 20;
+    streamOverCloud = false; setStreamBadge();
+    sendCmd({ pl_all: true, shuffle: true, pl_sec: sec });
+    fetch(`http://${lastDevIp}/sd/playlist?mode=all&shuffle=1&sec=${sec}`, { method: 'POST' }).catch(() => {});
+  };
+  document.getElementById('btnWebPlSel').onclick = () => {
+    if (!webPlSel.length) { alert('Сначала отметь галочкой ☑️ нужные клипы в списке ниже!'); return; }
+    const sec = parseInt(document.getElementById('selWebPlSec').value) || 20;
+    streamOverCloud = false; setStreamBadge();
+    sendCmd({ playlist: webPlSel, shuffle: false, pl_sec: sec });
+    fetch(`http://${lastDevIp}/sd/playlist?items=${encodeURIComponent(webPlSel.join(','))}&sec=${sec}`, { method: 'POST' }).catch(() => {});
+  };
+  document.getElementById('btnWebPlNext').onclick = () => {
+    streamOverCloud = false; setStreamBadge();
+    sendCmd({ pl_next: true });
+    fetch(`http://${lastDevIp}/sd/next`).then(() => setTimeout(() => loadWebSd(webSdShowAll), 300)).catch(() => {});
+  };
+  function renderWebSdData(d, isLocal) {
     const sum = document.getElementById('webSdSummary');
     const bar = document.getElementById('webSdBar');
     const list = document.getElementById('webSdClips');
     const rCard = document.getElementById('webSdRootCard');
     const rList = document.getElementById('webSdRoot');
+    if (!d.ok) { sum.textContent = '⚠️ Флешка не найдена на экране'; return; }
+    const total = d.mb || 0, used = d.used || 0, free = Math.max(0, total - used);
+    const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
+    sum.innerHTML = `✅ Карта: <b>${(total/1024).toFixed(1)} ГБ</b> (${total} МБ)${d.active ? ' • Играет: <b>' + d.active + '</b>' : ''} ${isLocal ? '• 🏠 Wi-Fi' : '• 🌐 Облако'}`;
+    bar.style.width = pct + '%';
+    document.getElementById('webSdPct').textContent = pct + '%';
+    document.getElementById('webSdUsedLbl').textContent = `Занято: ${(used/1024).toFixed(2)} ГБ (${used} МБ)`;
+    document.getElementById('webSdFreeLbl').textContent = `Свободно: ${(free/1024).toFixed(2)} ГБ (${free} МБ)`;
+    const clips = d.clips || [];
+    list.innerHTML = '';
+    if (!clips.length) list.innerHTML = '<div class="muted">Клипов (.pdv) пока нет</div>';
+    clips.sort((a,b) => a.name.localeCompare(b.name)).forEach(c => {
+      const row = document.createElement('div');
+      const active = d.active === c.name;
+      const inPl = webPlSel.includes(c.name);
+      row.style.cssText = `display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:${active ? '#142847' : '#0f172a'};border:1px solid ${active ? '#38bdf8' : (inPl ? '#a855f7' : '#243252')};`;
+      const kb = Math.max(1, Math.round((c.size || 0) / 1024));
+      const title = c.name.replace(/\.pdv$/i, '').replace(/^\d+_/, '').replace(/_/g, ' ');
+      const chk = document.createElement('input');
+      chk.type = 'checkbox'; chk.checked = inPl;
+      chk.style.cssText = 'width:19px;height:19px;margin:0;accent-color:#a855f7;flex-shrink:0;';
+      chk.onchange = () => {
+        if (chk.checked) { if (!webPlSel.includes(c.name)) webPlSel.push(c.name); }
+        else { webPlSel = webPlSel.filter(x => x !== c.name); }
+        row.style.borderColor = active ? '#38bdf8' : (chk.checked ? '#a855f7' : '#243252');
+        renderWebPlOrder();
+      };
+      row.appendChild(chk);
+      const info = document.createElement('div');
+      info.style.cssText = 'flex:1;cursor:pointer;min-width:0;';
+      info.innerHTML = `<div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${active ? '▶️ ' : '🎬 '}${title}</div><div class="muted">${c.name} • ${kb} КБ • 30 FPS с MicroSD</div>`;
+      info.onclick = () => {
+        streamOverCloud = false; setStreamBadge();
+        sendCmd({ mode: 'sd', clip: c.name });
+        fetch(`http://${lastDevIp}/sd/play?name=${encodeURIComponent(c.name)}`).catch(() => {});
+      };
+      row.appendChild(info);
+      const rotBtn = document.createElement('button');
+      rotBtn.className = 'btn'; rotBtn.textContent = '🔄'; rotBtn.style.padding = '7px 10px';
+      rotBtn.onclick = () => {
+        eng.rotation = (eng.rotation + 90) % 360;
+        document.getElementById('btnRot').textContent = `🔄 Поворот: ${eng.rotation}°`;
+        sendCmd({ rot: eng.rotation });
+      };
+      row.appendChild(rotBtn);
+      const del = document.createElement('button');
+      del.className = 'btn err'; del.textContent = '🗑️'; del.style.padding = '7px 10px';
+      del.onclick = () => {
+        if (!confirm('Удалить ' + c.name + ' с флешки?')) return;
+        sendCmd({ sd_del: c.name });
+        fetch(`http://${lastDevIp}/sd/delete?name=${encodeURIComponent(c.name)}`, { method: 'POST' }).catch(() => {});
+      };
+      row.appendChild(del);
+      list.appendChild(row);
+    });
+    if (isLocal && webSdShowAll && d.root && d.root.length) {
+      rCard.classList.remove('hidden');
+      rList.innerHTML = d.root.map(f => `${f.dir ? '📁' : '📄'} <b>${f.name}</b>${f.dir ? '' : ' (' + Math.round((f.size||0)/1024) + ' КБ)'}`).join('<br>');
+    } else if (!webSdShowAll) { rCard.classList.add('hidden'); }
+  }
+  async function loadWebSd(showAll) {
+    webSdShowAll = !!showAll;
+    sendCmd({ sd_refresh: true });
     try {
       const r = await fetch(`http://${lastDevIp}/sd/list${webSdShowAll ? '?all=1' : ''}`);
       const d = await r.json();
       sdLocalLoaded = true;
-      if (!d.ok) { sum.textContent = '⚠️ Флешка не найдена на экране'; return; }
-      const total = d.mb || 0, used = d.used || 0, free = Math.max(0, total - used);
-      const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
-      sum.innerHTML = `✅ Карта: <b>${(total/1024).toFixed(1)} ГБ</b> (${total} МБ)${d.active ? ' • Играет: <b>' + d.active + '</b>' : ''}`;
-      bar.style.width = pct + '%';
-      document.getElementById('webSdPct').textContent = pct + '%';
-      document.getElementById('webSdUsedLbl').textContent = `Занято: ${(used/1024).toFixed(2)} ГБ (${used} МБ)`;
-      document.getElementById('webSdFreeLbl').textContent = `Свободно: ${(free/1024).toFixed(2)} ГБ (${free} МБ)`;
-      const clips = d.clips || [];
-      list.innerHTML = '';
-      if (!clips.length) list.innerHTML = '<div class="muted">Клипов (.pdv) пока нет</div>';
-      clips.sort((a,b) => a.name.localeCompare(b.name)).forEach(c => {
-        const row = document.createElement('div');
-        const active = d.active === c.name;
-        row.style.cssText = `display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:${active ? '#142847' : '#0f172a'};border:1px solid ${active ? '#38bdf8' : '#243252'};`;
-        const kb = Math.max(1, Math.round((c.size || 0) / 1024));
-        const title = c.name.replace(/\.pdv$/i, '').replace(/^\d+_/, '').replace(/_/g, ' ');
-        row.innerHTML = `<div style="flex:1;cursor:pointer;"><div style="font-size:13px;font-weight:700;">${active ? '▶️ ' : '🎬 '}${title}</div><div class="muted">${c.name} • ${kb} КБ • 30 FPS с MicroSD</div></div>`;
-        row.firstChild.onclick = () => {
-          streamOverCloud = false; setStreamBadge();
-          sendCmd({ mode: 'sd', clip: c.name });
-          fetch(`http://${lastDevIp}/sd/play?name=${encodeURIComponent(c.name)}`).then(() => setTimeout(() => loadWebSd(webSdShowAll), 300)).catch(() => {});
-        };
-        const del = document.createElement('button');
-        del.className = 'btn err'; del.textContent = '🗑️'; del.style.padding = '7px 10px';
-        del.onclick = () => {
-          if (!confirm('Удалить ' + c.name + '?')) return;
-          fetch(`http://${lastDevIp}/sd/delete?name=${encodeURIComponent(c.name)}`, { method: 'POST' }).then(() => loadWebSd(webSdShowAll)).catch(() => {});
-        };
-        row.appendChild(del);
-        list.appendChild(row);
-      });
-      if (webSdShowAll && d.root && d.root.length) {
-        rCard.classList.remove('hidden');
-        rList.innerHTML = d.root.map(f => `${f.dir ? '📁' : '📄'} <b>${f.name}</b>${f.dir ? '' : ' (' + Math.round((f.size||0)/1024) + ' КБ)'}`).join('<br>');
-      } else { rCard.classList.add('hidden'); }
+      renderWebSdData(d, true);
     } catch (e) {
-      document.getElementById('webSdHint').textContent = 'ℹ️ Просмотр файлов и очистка флешки доступны в домашней Wi-Fi сети (или через Android APK). При открытии по https:// браузер блокирует локальный http:// IP — используй Android APK для управления файлами SD!';
+      document.getElementById('webSdHint').textContent = '🌐 Список клипов, запуск, плейлисты и удаление синхронизируются через облако из любой точки мира!';
     }
   }
+  document.getElementById('btnWebSdIphone').onclick = () => {
+    const ip = lastDevIp || '192.168.1.77';
+    window.open(`http://${ip}/sd`, '_blank');
+  };
   document.getElementById('btnWebSdRefresh').onclick = () => loadWebSd(webSdShowAll);
   document.getElementById('btnWebSdAll').onclick = () => loadWebSd(!webSdShowAll);
   document.getElementById('btnWebSdClear').onclick = async () => {
@@ -730,6 +879,184 @@
       alert(d.ok ? `✅ Флешка очищена! Свободно: ${d.free || d.mb} МБ` : '❌ Ошибка очистки');
       loadWebSd(false);
     } catch (e) { alert('⚠️ Очистку флешки лучше запустить из Android-приложения (там нет ограничений браузера HTTPS→HTTP)'); }
+  };
+
+  // Photo / GIF / Video -> .pdv Converter & Uploader to MicroSD (PC + iPhone + Android)
+  let webSdRot = 0, webSdFit = 'crop', webSdFile = null;
+  document.getElementById('btnWebSdRot').onclick = () => {
+    webSdRot = (webSdRot + 90) % 360;
+    document.getElementById('btnWebSdRot').textContent = '🔄 Поворот: ' + webSdRot + '°';
+  };
+  document.getElementById('btnWebSdFit').onclick = () => {
+    webSdFit = webSdFit === 'crop' ? 'fit' : 'crop';
+    document.getElementById('btnWebSdFit').textContent = webSdFit === 'crop' ? '✂️ Обрезать' : '📐 Вписать';
+  };
+  function webTranslitSafe(str) {
+    const map = {а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'c',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};
+    return String(str || '').toLowerCase().split('').map(c => map[c] !== undefined ? map[c] : c).join('')
+      .replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || 'clip_' + (Date.now() % 10000);
+  }
+  function webSampleRot(src, sw, sh, rotDeg, mode) {
+    const tmp = document.createElement('canvas');
+    tmp.width = 16; tmp.height = 16;
+    const tctx = tmp.getContext('2d');
+    tctx.fillStyle = '#000'; tctx.fillRect(0, 0, 16, 16);
+    tctx.save(); tctx.translate(8, 8); tctx.rotate((rotDeg || 0) * Math.PI / 180);
+    const scale = mode === 'crop' ? Math.max(16 / sw, 16 / sh) : Math.min(16 / sw, 16 / sh);
+    const dw = sw * scale, dh = sh * scale;
+    tctx.drawImage(src, -dw / 2, -dh / 2, dw, dh);
+    tctx.restore();
+    const rgba = tctx.getImageData(0, 0, 16, 16).data;
+    const rgb = new Uint8Array(768);
+    for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) { rgb[j] = rgba[i]; rgb[j + 1] = rgba[i + 1]; rgb[j + 2] = rgba[i + 2]; }
+    return rgb;
+  }
+  function webBuildPdvBlob(framesRgb, fps) {
+    const hdr = new Uint8Array([80, 68, 86, 49, 16, 16, Math.max(1, Math.min(30, fps || 15)), 0]);
+    const all = new Uint8Array(hdr.length + framesRgb.length * 768);
+    all.set(hdr, 0);
+    let off = hdr.length;
+    for (const fr of framesRgb) { all.set(fr, off); off += 768; }
+    return new Blob([all], { type: 'application/octet-stream' });
+  }
+  async function webUploadBlobToSd(blob, safeName, st) {
+    const fd = new FormData();
+    fd.append('file', blob, safeName);
+    try {
+      const r = await fetch(`http://${lastDevIp}/sd/upload?name=${encodeURIComponent(safeName)}`, { method: 'POST', body: fd });
+      if (r.ok) {
+        st.textContent = `✅ Сохранено на флешку: ${safeName} (${Math.max(1, Math.round(blob.size / 1024))} КБ)!`;
+        loadWebSd(webSdShowAll);
+        return;
+      }
+      throw new Error('HTTP ' + r.status);
+    } catch (err) {
+      // If opened via https:// browser blocks local http:// IP -> offer instant .pdv download
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = safeName;
+      a.click();
+      st.innerHTML = `⚠️ Браузер с HTTPS заблокировал прямую отправку на локальный IP <b>${lastDevIp}</b> — готовый файл <b>${safeName}</b> скачан! Для прямой загрузки по Wi-Fi открой через Android APK или локальный <code>http://${lastDevIp}/</code>.`;
+    }
+  }
+  let webVidTotal = 0, webTrimStart = 0, webTrimDur = 15;
+  function wFmtSec(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function updateWebTrimUi() {
+    if (webVidTotal <= 0) return;
+    const maxDur = Math.min(180, Math.max(1, Math.floor(webVidTotal)));
+    const slD = document.getElementById('slWebDur'), slS = document.getElementById('slWebStart');
+    slD.max = maxDur;
+    webTrimDur = Math.min(maxDur, Math.max(1, webTrimDur));
+    slD.value = webTrimDur;
+    const maxStart = Math.max(0, Math.floor(webVidTotal - webTrimDur));
+    slS.max = maxStart;
+    webTrimStart = Math.min(maxStart, Math.max(0, webTrimStart));
+    slS.value = webTrimStart;
+    document.getElementById('valWebStart').textContent = wFmtSec(webTrimStart);
+    document.getElementById('valWebDur').textContent = wFmtSec(webTrimDur);
+    document.getElementById('webTrimInfo').textContent = `${wFmtSec(webTrimStart)} → ${wFmtSec(webTrimStart + webTrimDur)} (${wFmtSec(webTrimDur)})`;
+    const lp = (webTrimStart / Math.max(1, webVidTotal)) * 100;
+    const wp = Math.min(100 - lp, (webTrimDur / Math.max(1, webVidTotal)) * 100);
+    document.getElementById('webTrimWin').style.left = lp.toFixed(1) + '%';
+    document.getElementById('webTrimWin').style.width = Math.max(3, wp).toFixed(1) + '%';
+    const fps = webTrimDur > 60 ? 12 : 15;
+    const estKb = Math.round((webTrimDur * fps * 768) / 1024);
+    document.getElementById('webTrimEst').textContent = `Весь ролик: ${wFmtSec(webVidTotal)} • На SD: ~${estKb} КБ (${fps} FPS, 16×16)`;
+  }
+  document.getElementById('slWebStart').oninput = (e) => { webTrimStart = parseInt(e.target.value) || 0; updateWebTrimUi(); };
+  document.getElementById('slWebDur').oninput = (e) => { webTrimDur = parseInt(e.target.value) || 1; updateWebTrimUi(); };
+  document.getElementById('fileWebSdUp').onchange = (e) => {
+    webSdFile = (e.target.files && e.target.files[0]) || null;
+    const tb = document.getElementById('webTrimBox');
+    tb.classList.add('hidden');
+    webVidTotal = 0;
+    if (!webSdFile) return;
+    const inp = document.getElementById('inWebSdName');
+    if (!inp.value.trim()) inp.value = webSdFile.name.replace(/\.[^.]+$/, '').slice(0, 24);
+    if (webSdFile.type.startsWith('video/')) {
+      const v = document.getElementById('webSdHiddenVid');
+      if (v._objUrl) URL.revokeObjectURL(v._objUrl);
+      v._objUrl = URL.createObjectURL(webSdFile);
+      v.src = v._objUrl;
+      v.onloadedmetadata = () => {
+        webVidTotal = Math.max(1, v.duration || 10);
+        webTrimStart = 0;
+        webTrimDur = Math.min(180, Math.floor(webVidTotal));
+        tb.classList.remove('hidden');
+        updateWebTrimUi();
+      };
+      document.getElementById('webSdUpStatus').textContent = `🎬 Видео выбрано: двигай «Старт» и «Длина», затем жми «💾 Сохранить на флешку»!`;
+    } else {
+      document.getElementById('webSdUpStatus').textContent = `✅ Выбран: ${webSdFile.name}. Нажми «💾 Сохранить на флешку»!`;
+    }
+  };
+  document.getElementById('btnWebSdSave').onclick = async () => {
+    const file = webSdFile;
+    const st = document.getElementById('webSdUpStatus');
+    if (!file) { st.textContent = '⚠️ Сначала выбери фото, GIF или видео!'; return; }
+    const rawName = document.getElementById('inWebSdName').value.trim() || file.name.replace(/\.[^.]+$/, '');
+    const safeName = webTranslitSafe(rawName) + '.pdv';
+    st.textContent = '⏳ Конвертирую «' + safeName + '»...';
+    try {
+      if (file.name.toLowerCase().endsWith('.pdv')) {
+        await webUploadBlobToSd(file, safeName, st);
+        return;
+      }
+      if (file.type.startsWith('video/')) {
+        const v = document.getElementById('webSdHiddenVid');
+        if (!v.src) {
+          const url = URL.createObjectURL(file);
+          v._objUrl = url;
+          v.src = url;
+          await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = rej; });
+        }
+        const totalD = Math.max(0.5, v.duration || 3);
+        const startS = Math.min(Math.max(0, webTrimStart), Math.max(0, totalD - 0.5));
+        const dur = Math.min(180, Math.max(0.5, Math.min(webTrimDur || 15, totalD - startS)));
+        const fps = dur > 60 ? 12 : 15;
+        const count = Math.min(2200, Math.max(2, Math.floor(dur * fps)));
+        const frames = [];
+        for (let i = 0; i < count; i++) {
+          v.currentTime = startS + (i / count) * dur;
+          await new Promise(res => { v.onseeked = res; });
+          frames.push(webSampleRot(v, v.videoWidth || 16, v.videoHeight || 16, webSdRot, webSdFit));
+          if (i % 15 === 0) st.textContent = `⏳ Видео (${wFmtSec(startS)}→${wFmtSec(startS+dur)}): кадр ${i + 1} / ${count}...`;
+        }
+        st.textContent = `⏳ Отправляю ${safeName} (${frames.length} кадров) на MicroSD...`;
+        await webUploadBlobToSd(webBuildPdvBlob(frames, fps), safeName, st);
+        return;
+      }
+      if (typeof ImageDecoder !== 'undefined' && file.type === 'image/gif') {
+        const buf = await file.arrayBuffer();
+        const dec = new ImageDecoder({ data: buf, type: 'image/gif' });
+        await dec.tracks.ready;
+        const count = Math.min(150, dec.tracks.selectedTrack.frameCount || 1);
+        const frames = [];
+        let avgDur = 80;
+        for (let i = 0; i < count; i++) {
+          const res = await dec.decode({ frameIndex: i });
+          const img = res.image;
+          if (i === 0 && img.duration) avgDur = Math.max(40, Math.round(img.duration / 1000));
+          frames.push(webSampleRot(img, img.displayWidth, img.displayHeight, webSdRot, webSdFit));
+          img.close();
+        }
+        const fps = Math.max(4, Math.min(25, Math.round(1000 / avgDur)));
+        st.textContent = `⏳ Отправляю GIF (${frames.length} кадров) на MicroSD...`;
+        await webUploadBlobToSd(webBuildPdvBlob(frames, fps), safeName, st);
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = async () => {
+        const rgb = webSampleRot(img, img.naturalWidth, img.naturalHeight, webSdRot, webSdFit);
+        URL.revokeObjectURL(url);
+        st.textContent = `⏳ Отправляю фото ${safeName} на MicroSD...`;
+        await webUploadBlobToSd(webBuildPdvBlob([rgb], 1), safeName, st);
+      };
+      img.src = url;
+    } catch (err) {
+      st.textContent = '❌ Ошибка: ' + err.message;
+    }
   };
 
   // Left controls
