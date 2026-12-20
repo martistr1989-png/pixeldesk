@@ -190,7 +190,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v1.8.1</span></div>
+    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v1.8.2</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -530,7 +530,12 @@
 
   // Active controller handoff across Site & Android APK (same account!)
   const isMobileBrowser = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-  const myCtrlId = 'web-' + Math.random().toString(16).slice(2, 8);
+  let savedCtrlId = localStorage.getItem('pd_ctrl_id');
+  if (!savedCtrlId) {
+    savedCtrlId = 'web-' + Math.random().toString(16).slice(2, 8);
+    localStorage.setItem('pd_ctrl_id', savedCtrlId);
+  }
+  const myCtrlId = savedCtrlId;
   const myCtrlLabel = isMobileBrowser ? '📱 Сайт (телефон)' : '🌐 Сайт (ПК)';
   let controlEnabled = true;
   let activeOwnerId = '';
@@ -633,6 +638,8 @@
       client.subscribe(`pixeldeck/v1/${acctHash}/+/state`);
       client.subscribe(`pixeldeck/v1/${acctHash}/+/sdlist`);
       client.subscribe(`pixeldeck/v1/${acctHash}/control`);
+      // Instant ping so ESP32 replies in 0.2s even if broker dropped retained state!
+      client.publish(`pixeldeck/v1/${acctHash}/all/cmd`, JSON.stringify({ auth: cmdAuthToken, ping: true }));
       renderControlBar();
     });
     client.on('offline', () => {
