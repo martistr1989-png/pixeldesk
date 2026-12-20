@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
 <title>PixelDesk Studio — Облачное управление LED-экраном</title>
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#0b0f1a" />
@@ -12,8 +12,12 @@
     --bg:#0b0f1a; --card:#131b2e; --card2:#1b2640; --border:#243252;
     --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --err:#ef4444; --warn:#facc15;
   }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; min-height:100vh; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { overflow-x:hidden; max-width:100vw; }
+  body {
+    margin:0; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; min-height:100vh;
+    padding-top:env(safe-area-inset-top, 0px); padding-bottom:env(safe-area-inset-bottom, 0px);
+  }
   .hidden { display:none !important; }
 
   /* Login */
@@ -132,16 +136,36 @@
   .swatch.active { border-color:#fff; transform:scale(1.15); }
 
   @media (max-width: 760px) {
-    .app-shell { padding:10px 10px 28px; }
-    .topbar { padding:10px 12px; gap:8px; }
-    .brand { font-size:16px; }
-    .status-group { width:100%; justify-content:space-between; }
-    .pill { font-size:11px; padding:5px 9px; }
-    #previewCanvas { width:205px; height:205px; }
-    .tabs { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:4px; }
-    .tab { white-space:nowrap; padding:8px 12px; font-size:12px; }
-    .anim-grid { grid-template-columns:repeat(2, 1fr); }
-    .card { padding:12px; }
+    .app-shell { padding:10px 10px calc(24px + env(safe-area-inset-bottom, 0px)); }
+    .topbar { padding:10px 12px; gap:8px; border-radius:14px; margin-bottom:10px; }
+    .brand { font-size:15px; width:100%; justify-content:space-between; }
+    .status-group { width:100%; display:grid; grid-template-columns:1fr 1fr auto; gap:6px; }
+    .pill { font-size:11px; padding:6px 8px; justify-content:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .ctrl-bar { padding:10px 12px; gap:8px; margin-bottom:10px; font-size:12px; }
+    .ctrl-bar > div:last-child { width:100%; display:flex; }
+    .ctrl-bar > div:last-child .btn { flex:1; }
+    #previewCanvas { width:188px; height:188px; }
+    .sl { font-size:12px; gap:8px; }
+    .sl span { width:68px; }
+    .sl b { width:36px; }
+    .tabs {
+      display:flex; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch;
+      gap:6px; padding:2px 0 8px; margin-bottom:10px; scrollbar-width:none;
+    }
+    .tabs::-webkit-scrollbar { display:none; }
+    .tab { white-space:nowrap; flex:0 0 auto; padding:9px 12px; font-size:12px; border-radius:10px; }
+    .chips { flex-wrap:nowrap; overflow-x:auto; padding-bottom:6px; scrollbar-width:none; }
+    .chips::-webkit-scrollbar { display:none; }
+    .chip { white-space:nowrap; flex:0 0 auto; }
+    .anim-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:7px; }
+    .anim-btn { padding:9px 8px; gap:7px; }
+    .anim-ico { font-size:18px; }
+    .anim-name { font-size:12px; }
+    .game-grid { grid-template-columns:repeat(2, 1fr); }
+    .joy-pad { width:196px; height:196px; }
+    .joy-pad.mode-x { height:108px; }
+    .card { padding:12px; border-radius:14px; margin-bottom:10px; }
+    .btn { min-height:38px; }
   }
 </style>
 </head>
@@ -166,7 +190,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v1.3</span></div>
+    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v1.4</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -217,6 +241,7 @@
     <div>
       <div class="tabs">
         <button class="tab active" data-tab="anims">✨ Анимации (42)</button>
+        <button class="tab" data-tab="sd">💾 Флешка SD</button>
         <button class="tab" data-tab="games">🎮 Игры (6)</button>
         <button class="tab" data-tab="draw">🎨 Рисовалка</button>
         <button class="tab" data-tab="media">🖼️ Фото / GIF</button>
@@ -234,6 +259,31 @@
           </div>
           <div class="chips" id="catChips"></div>
           <div class="anim-grid" id="animGrid"></div>
+        </div>
+      </div>
+
+      <!-- 1.5. MICROSD CARD -->
+      <div class="panel" id="tab-sd">
+        <div class="card" style="border-color:#0ea5e9;">
+          <h3>💾 Флешка MicroSD в экране</h3>
+          <div id="webSdSummary" class="muted" style="margin-bottom:8px;">Ждём данные от экрана...</div>
+          <div style="width:100%;height:10px;background:#0b1120;border-radius:999px;overflow:hidden;border:1px solid var(--border);margin-bottom:10px;">
+            <div id="webSdBar" style="height:100%;width:0%;background:linear-gradient(90deg,#38bdf8,#6366f1);transition:width 0.3s;"></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <button class="btn primary" id="btnWebSdRefresh">🔄 Обновить список</button>
+            <button class="btn" id="btnWebSdAll">📂 Все файлы карты</button>
+            <button class="btn err" id="btnWebSdClear">🧹 Очистить SD</button>
+          </div>
+          <div class="muted" id="webSdHint">Локальное чтение/очистка флешки работает, когда браузер в одной домашней Wi-Fi сети с экраном (или через Android APK).</div>
+        </div>
+        <div class="card">
+          <h3>🎬 Клипы на флешке (30 FPS автономно)</h3>
+          <div id="webSdClips" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+        <div class="card hidden" id="webSdRootCard">
+          <h3>📂 Корневые файлы и папки карты</h3>
+          <div id="webSdRoot" class="muted" style="line-height:1.7;"></div>
         </div>
       </div>
 
@@ -544,6 +594,15 @@
         document.getElementById('devDot').className = 'dot ' + (st.online ? 'on' : 'off');
         document.getElementById('devName').textContent = st.online ? `${st.device_id} • Онлайн` : `${st.device_id || 'Экран'} • Оффлайн`;
         if (st.online) {
+          if (st.ip) lastDevIp = st.ip;
+          if (typeof st.sd_ok === 'boolean') {
+            const sum = document.getElementById('webSdSummary');
+            if (sum && !sdLocalLoaded) {
+              sum.innerHTML = st.sd_ok
+                ? `✅ Флешка подключена: <b>${(st.sd_mb/1024).toFixed(1)} ГБ</b> (${st.sd_mb} МБ)${st.sd_clip ? ' • Играет: <b>' + st.sd_clip + '</b>' : ''}`
+                : '⚠️ Флешка MicroSD не обнаружена';
+            }
+          }
           eng.powered = st.pwr !== false;
           eng.rotation = st.rot || 0;
           eng.flipX = !!st.flip_x;
@@ -585,8 +644,75 @@
       document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + currentTab));
       if (currentTab === 'draw') { eng.mode = 'canvas'; streamOverCloud = false; setStreamBadge(); }
       if (currentTab === 'games') { eng.mode = 'game'; streamOverCloud = true; setStreamBadge(); }
+      if (currentTab === 'sd') { loadWebSd(false); }
     };
   });
+
+  // MicroSD Manager (direct local Wi-Fi when on home LAN + Cloud play)
+  let lastDevIp = '192.168.1.77';
+  let webSdShowAll = false;
+  let sdLocalLoaded = false;
+  async function loadWebSd(showAll) {
+    webSdShowAll = !!showAll;
+    const sum = document.getElementById('webSdSummary');
+    const bar = document.getElementById('webSdBar');
+    const list = document.getElementById('webSdClips');
+    const rCard = document.getElementById('webSdRootCard');
+    const rList = document.getElementById('webSdRoot');
+    try {
+      const r = await fetch(`http://${lastDevIp}/sd/list${webSdShowAll ? '?all=1' : ''}`);
+      const d = await r.json();
+      sdLocalLoaded = true;
+      if (!d.ok) { sum.textContent = '⚠️ Флешка не найдена на экране'; return; }
+      const total = d.mb || 0, used = d.used || 0, free = Math.max(0, total - used);
+      const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
+      sum.innerHTML = `✅ Карта: <b>${(total/1024).toFixed(1)} ГБ</b> (${total} МБ) • Занято: <b>${used} МБ</b> (${pct}%) • Свободно: <b style="color:#4ade80">${free} МБ</b>`;
+      bar.style.width = pct + '%';
+      const clips = d.clips || [];
+      list.innerHTML = '';
+      if (!clips.length) list.innerHTML = '<div class="muted">Клипов (.pdv) пока нет</div>';
+      clips.sort((a,b) => a.name.localeCompare(b.name)).forEach(c => {
+        const row = document.createElement('div');
+        const active = d.active === c.name;
+        row.style.cssText = `display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:${active ? '#142847' : '#0f172a'};border:1px solid ${active ? '#38bdf8' : '#243252'};`;
+        const kb = Math.max(1, Math.round((c.size || 0) / 1024));
+        const title = c.name.replace(/\.pdv$/i, '').replace(/^\d+_/, '').replace(/_/g, ' ');
+        row.innerHTML = `<div style="flex:1;cursor:pointer;"><div style="font-size:13px;font-weight:700;">${active ? '▶️ ' : '🎬 '}${title}</div><div class="muted">${c.name} • ${kb} КБ • 30 FPS с MicroSD</div></div>`;
+        row.firstChild.onclick = () => {
+          streamOverCloud = false; setStreamBadge();
+          sendCmd({ mode: 'sd', clip: c.name });
+          fetch(`http://${lastDevIp}/sd/play?name=${encodeURIComponent(c.name)}`).then(() => setTimeout(() => loadWebSd(webSdShowAll), 300)).catch(() => {});
+        };
+        const del = document.createElement('button');
+        del.className = 'btn err'; del.textContent = '🗑️'; del.style.padding = '7px 10px';
+        del.onclick = () => {
+          if (!confirm('Удалить ' + c.name + '?')) return;
+          fetch(`http://${lastDevIp}/sd/delete?name=${encodeURIComponent(c.name)}`, { method: 'POST' }).then(() => loadWebSd(webSdShowAll)).catch(() => {});
+        };
+        row.appendChild(del);
+        list.appendChild(row);
+      });
+      if (webSdShowAll && d.root && d.root.length) {
+        rCard.classList.remove('hidden');
+        rList.innerHTML = d.root.map(f => `${f.dir ? '📁' : '📄'} <b>${f.name}</b>${f.dir ? '' : ' (' + Math.round((f.size||0)/1024) + ' КБ)'}`).join('<br>');
+      } else { rCard.classList.add('hidden'); }
+    } catch (e) {
+      document.getElementById('webSdHint').textContent = 'ℹ️ Просмотр файлов и очистка флешки доступны в домашней Wi-Fi сети (или через Android APK). При открытии по https:// браузер блокирует локальный http:// IP — используй Android APK для управления файлами SD!';
+    }
+  }
+  document.getElementById('btnWebSdRefresh').onclick = () => loadWebSd(webSdShowAll);
+  document.getElementById('btnWebSdAll').onclick = () => loadWebSd(!webSdShowAll);
+  document.getElementById('btnWebSdClear').onclick = async () => {
+    if (!confirm('⚠️ ОЧИСТИТЬ ВСЮ ФЛЕШКУ MicroSD? Все файлы будут удалены!')) return;
+    if (!confirm('Точно удалить ВСЕ файлы на флешке?')) return;
+    document.getElementById('webSdSummary').textContent = '⏳ Очищаю флешку...';
+    try {
+      const r = await fetch(`http://${lastDevIp}/sd/clear`, { method: 'POST' });
+      const d = await r.json();
+      alert(d.ok ? `✅ Флешка очищена! Свободно: ${d.free || d.mb} МБ` : '❌ Ошибка очистки');
+      loadWebSd(false);
+    } catch (e) { alert('⚠️ Очистку флешки лучше запустить из Android-приложения (там нет ограничений браузера HTTPS→HTTP)'); }
+  };
 
   // Left controls
   document.getElementById('btnPwr').onclick = () => {
