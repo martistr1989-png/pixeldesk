@@ -190,7 +190,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v1.8.3</span></div>
+    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v2.0.0</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -241,30 +241,27 @@
     <!-- RIGHT WIDE COLUMN: Tabs & Content -->
     <div>
       <div class="tabs">
-        <button class="tab active" data-tab="anims">✨ Анимации (42)</button>
-        <button class="tab" data-tab="sd">💾 Флешка SD</button>
-        <button class="tab" data-tab="games">🎮 Игры (6)</button>
+        <button class="tab active" data-tab="sd">💾 Флешка SD (30 FPS)</button>
+        <button class="tab" data-tab="anims">⚡ Встроенные (15)</button>
+        <button class="tab" data-tab="text">🕒 Часы / Текст</button>
         <button class="tab" data-tab="draw">🎨 Рисовалка</button>
-        <button class="tab" data-tab="media">🎬 Фото и видео</button>
-        <button class="tab" data-tab="text">💬 Текст / Часы</button>
         <button class="tab" data-tab="notify">🔔 Уведомления</button>
         <button class="tab" data-tab="cfg">⚙️ Устройство</button>
       </div>
 
-      <!-- 1. ANIMATIONS -->
-      <div class="panel active" id="tab-anims">
+      <!-- 1. ANIMATIONS (ONLY FAST 40 FPS NATIVE ESP32 MODES - ZERO LAG!) -->
+      <div class="panel" id="tab-anims">
         <div class="card">
           <div class="muted" style="margin-bottom:10px;">
-            <b style="color:#4ade80;">⚡ ESP32</b> — работают автономно внутри платы (30 FPS, 0 лагов, даже если закрыть браузер).
-            <b style="color:#38bdf8;">🌐 Облако</b> — стримятся в реальном времени прямо из этого браузера.
+            <b style="color:#4ade80;">⚡ 15 встроенных режимов ESP32</b> — работают автономно внутри платы (30–40 FPS, 0 лагов, даже если закрыть браузер). Все остальные анимации и твои видео воспроизводятся с <b>💾 Флешки SD</b> на 30 FPS!
           </div>
-          <div class="chips" id="catChips"></div>
+          <div class="chips hidden" id="catChips"></div>
           <div class="anim-grid" id="animGrid"></div>
         </div>
       </div>
 
-      <!-- 1.5. MICROSD CARD -->
-      <div class="panel" id="tab-sd">
+      <!-- 1.5. MICROSD CARD (DEFAULT MAIN TAB!) -->
+      <div class="panel active" id="tab-sd">
         <div class="card" style="border-color:#0ea5e9;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
             <h3 style="margin:0;">💾 Флешка MicroSD в экране</h3>
@@ -1141,41 +1138,25 @@
     if (autoHue) { streamOverCloud = true; setStreamBadge(); }
   };
 
-  // Animations grid (42 modes!)
-  const cats = ['Все', '⚡ Нативные ESP32', ...Array.from(new Set(window.ANIMATIONS_META.map(a => a.cat)))];
-  let activeCat = 'Все';
+  // Animations grid (ONLY fast native 40 FPS ESP32 modes — no laggy 2 FPS cloud stream!)
+  const cats = ['⚡ Нативные ESP32'];
+  let activeCat = '⚡ Нативные ESP32';
   function renderCats() {
     const box = document.getElementById('catChips');
-    box.innerHTML = '';
-    cats.forEach(c => {
-      const el = document.createElement('div');
-      el.className = 'chip' + (c === activeCat ? ' active' : '');
-      el.textContent = c;
-      el.onclick = () => { activeCat = c; renderCats(); renderAnims(); };
-      box.appendChild(el);
-    });
+    if (box) box.innerHTML = '';
   }
   function renderAnims() {
     const grid = document.getElementById('animGrid');
     grid.innerHTML = '';
-    window.ANIMATIONS_META.filter(a => {
-      if (activeCat === 'Все') return true;
-      if (activeCat === '⚡ Нативные ESP32') return !!NATIVE_MAP[a.id];
-      return a.cat === activeCat;
-    }).forEach(a => {
-      const isNative = !!NATIVE_MAP[a.id];
+    window.ANIMATIONS_META.filter(a => !!NATIVE_MAP[a.id]).forEach(a => {
       const b = document.createElement('button');
       b.className = 'anim-btn' + (eng.mode === a.id ? ' active' : '');
-      b.innerHTML = `<div class="anim-ico">${a.icon}</div><div><div class="anim-name">${a.name}</div><div class="${isNative ? 'badge-esp' : 'badge-str'}">${isNative ? '⚡ ESP32 (автономно)' : '🌐 Облачный стрим'}</div></div>`;
+      b.innerHTML = `<div class="anim-ico">${a.icon}</div><div><div class="anim-name">${a.name}</div><div class="badge-esp">⚡ ESP32 (40 FPS, 0 лагов)</div></div>`;
       b.onclick = () => {
         eng.mode = a.id;
         eng.powered = true;
-        if (isNative && eng.hueShift === 0) {
-          streamOverCloud = false;
-          sendCmd({ mode: NATIVE_MAP[a.id] });
-        } else {
-          streamOverCloud = true;
-        }
+        streamOverCloud = false;
+        sendCmd({ mode: NATIVE_MAP[a.id], pwr: true });
         setStreamBadge();
         renderAnims();
       };
