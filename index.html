@@ -190,10 +190,11 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v1.8.2</span></div>
+    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v1.8.3</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
+      <span class="pill" id="userBadge" style="font-size:11px;color:#94a3b8;">👤 —</span>
       <button class="btn" style="padding:6px 12px;font-size:12px;" id="btnLogout">Выйти</button>
     </div>
   </div>
@@ -470,6 +471,7 @@
   </div>
 </div>
 
+<script src="sd_thumbs.js"></script>
 <script src="engine.js"></script>
 <script>
 (function () {
@@ -622,6 +624,8 @@
     cmdAuthToken = sha256Hex12(`${acctHash}:pd_cmd_v1`);
     localStorage.setItem('pd_cloud_u', user.trim());
     localStorage.setItem('pd_cloud_p', pass.trim());
+    const ub = document.getElementById('userBadge');
+    if (ub) ub.textContent = '👤 ' + user.trim();
     document.getElementById('loginBox').classList.add('hidden');
     document.getElementById('dash').classList.remove('hidden');
 
@@ -826,6 +830,27 @@
         renderWebPlOrder();
       };
       row.appendChild(chk);
+      const thumbWrap = document.createElement('div');
+      thumbWrap.style.cssText = 'width:40px;height:40px;border-radius:8px;overflow:hidden;background:#050811;border:1px solid #243252;flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;';
+      const stdMap = window.SD_STD_THUMBS || {};
+      if (stdMap[c.name]) {
+        const cv = document.createElement('canvas'); cv.width = 16; cv.height = 16;
+        cv.style.cssText = 'width:100%;height:100%;image-rendering:pixelated;';
+        const g = cv.getContext('2d'), im = g.createImageData(16, 16), bin = atob(stdMap[c.name]);
+        for (let i = 0, j = 0; i < 256 && j + 2 < bin.length; i++, j += 3) {
+          im.data[i*4] = bin.charCodeAt(j); im.data[i*4+1] = bin.charCodeAt(j+1); im.data[i*4+2] = bin.charCodeAt(j+2); im.data[i*4+3] = 255;
+        }
+        g.putImageData(im, 0, 0);
+        thumbWrap.appendChild(cv);
+      } else {
+        thumbWrap.textContent = '🎬';
+      }
+      thumbWrap.onclick = () => {
+        streamOverCloud = false; setStreamBadge();
+        sendCmd({ mode: 'sd', clip: c.name });
+        fetch(`http://${lastDevIp}/sd/play?name=${encodeURIComponent(c.name)}`).catch(() => {});
+      };
+      row.appendChild(thumbWrap);
       const info = document.createElement('div');
       info.style.cssText = 'flex:1;cursor:pointer;min-width:0;';
       info.innerHTML = `<div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${active ? '▶️ ' : '🎬 '}${title}</div><div class="muted">${c.name} • ${kb} КБ • 30 FPS с MicroSD</div>`;
