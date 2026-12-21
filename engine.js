@@ -292,6 +292,7 @@
       this.game = {
         active: 'breakout',
         score: 0,
+        level: 1,
         best: { breakout: 0, snake: 0, pong: 0, shooter: 0, dodge: 0, catcher: 0 },
         over: false,
         lastTick: 0,
@@ -337,10 +338,10 @@
       this.resetGame('breakout');
     }
 
-    resetGame(kind) {
+    resetGame(kind, keepLevel) {
       const g = this.game;
       g.active = kind || g.active;
-      g.score = 0;
+      if (!keepLevel) { g.score = 0; g.level = 1; }
       g.over = false;
       const now = performance.now();
       g.lastTick = now;
@@ -353,11 +354,14 @@
         this._spawnFood();
       } else if (g.active === 'breakout') {
         g.bPadX = ((w - 4) / 2) | 0;
-        g.bBall = { x: w / 2, y: h - 3.5, vx: (Math.random() > 0.5 ? 1 : -1) * 0.28, vy: -0.34 };
+        const lvMul = Math.min(1.85, 1 + (g.level - 1) * 0.13);
+        g.bBall = { x: w / 2, y: h - 3.5, vx: (Math.random() > 0.5 ? 1 : -1) * 0.28 * lvMul, vy: -0.34 * lvMul };
         g.bBricks = [];
-        for (let y = 1; y < Math.min(6, h - 6); y++) {
+        const rows = Math.min(7, 4 + Math.min(3, g.level));
+        for (let y = 1; y < Math.min(rows + 1, h - 5); y++) {
           for (let x = 1; x < w - 1; x++) {
-            g.bBricks.push({ x, y, c: hsvToRgb((y * 0.16 + x * 0.02) % 1, 0.9, 1) });
+            if (g.level >= 2 && (g.level % 2 === 0) && ((x + y) % 3 === 0)) continue;
+            g.bBricks.push({ x, y, c: hsvToRgb(((y * 0.16 + x * 0.02 + g.level * 0.19) % 1), 0.9, 1) });
           }
         }
       } else if (g.active === 'pong') {
@@ -784,7 +788,9 @@
 
     _renderGame(buf, now) {
       const g = this.game, w = this.w, h = this.h;
-      const spd = clamp(this.gameSpeed || 1.0, 0.35, 2.2);
+      const baseSpd = clamp(this.gameSpeed || 1.0, 0.35, 2.2);
+      const lvl = Math.max(1, g.level || 1);
+      const spd = baseSpd * Math.min(2.3, 1 + (lvl - 1) * 0.14);
 
       if (g.active === 'snake') {
         if (!g.over && now - g.lastTick > 185 / spd) {
@@ -798,9 +804,11 @@
             g.snake.unshift(head);
             if (head.x === g.food.x && head.y === g.food.y) {
               g.score += 10;
+              const newLvl = 1 + Math.floor(g.score / 50);
+              if (newLvl > g.level) { g.level = newLvl; this._haptic('bonus'); }
+              else this._haptic('hit');
               g.best.snake = Math.max(g.best.snake || 0, g.score);
               this._spawnFood();
-              this._haptic('hit');
             } else {
               g.snake.pop();
               this._haptic('step');
@@ -836,10 +844,10 @@
             g.best.breakout = Math.max(g.best.breakout || 0, g.score);
             if (!g.bBricks.length) {
               this._haptic('bonus');
-              const keepScore = g.score;
-              this.resetGame('breakout');
-              g.score = keepScore + 50;
+              g.score += 50;
+              g.level = (g.level || 1) + 1;
               g.best.breakout = Math.max(g.best.breakout || 0, g.score);
+              this.resetGame('breakout', true);
             } else {
               this._haptic('hit');
             }
@@ -857,8 +865,8 @@
           if (g.pTrail.length > 3) g.pTrail.shift();
           b.x += b.vx; b.y += b.vy;
           if (b.x <= 0 || b.x >= w - 1) { b.vx = -b.vx; b.x = clamp(b.x, 0, w - 1); this._haptic('step'); }
-          // AI top paddle tracks ball with slight delay
-          if (b.vy < 0 && Math.random() < 0.72) {
+          // AI top paddle tracks ball with difficulty scaling by level
+          if (b.vy < 0 && Math.random() < Math.min(0.95, 0.68 + (lvl - 1) * 0.05)) {
             const aiCenter = g.pAiX + 1.5;
             if (b.x < aiCenter - 0.5 && g.pAiX > 0) g.pAiX--;
             else if (b.x > aiCenter + 0.5 && g.pAiX < w - 4) g.pAiX++;
@@ -880,6 +888,7 @@
           // Goal against AI!
           if (b.y < 0) {
             g.score += 30;
+            g.level = 1 + Math.floor(g.score / 40);
             g.best.pong = Math.max(g.best.pong || 0, g.score);
             this._haptic('bonus');
             g.pBall = { x: w / 2, y: h / 2, vx: (Math.random() > 0.5 ? 1 : -1) * 0.26, vy: 0.30 };
@@ -926,14 +935,15 @@
             g.shBullets = nextB;
             if (!g.shEnemies.length) {
               g.shWave++;
+              g.level = g.shWave;
               g.score += 50;
               g.best.shooter = Math.max(g.best.shooter || 0, g.score);
               this._spawnShooterWave();
               this._haptic('bonus');
             }
           }
-          // Enemy march
-          if (now - g.shMoveTick > 480 / spd) {
+          // Enemy march accelerates noticeably every wave!
+          if (now - g.shMoveTick > Math.max(120, 480 / (baseSpd * (1 + (g.shWave - 1) * 0.22)))) {
             g.shMoveTick = now;
             const hitEdge = g.shEnemies.some(e => (g.shDir > 0 && e.x >= w - 1) || (g.shDir < 0 && e.x <= 0));
             if (hitEdge) {
@@ -980,6 +990,7 @@
           if (now - g.dgScoreTick > 500 / spd) {
             g.dgScoreTick = now;
             g.score += 5;
+            g.level = 1 + Math.floor(g.score / 80);
             g.best.dodge = Math.max(g.best.dodge || 0, g.score);
           }
           if (now - g.lastTick > 75 / spd) {
@@ -1045,6 +1056,7 @@
                   if (g.ctLives <= 0) g.over = true;
                 } else {
                   g.score += it.kind === 'gold' ? 30 : 10;
+                  g.level = 1 + Math.floor(g.score / 60);
                   g.best.catcher = Math.max(g.best.catcher || 0, g.score);
                   this._haptic(it.kind === 'gold' ? 'bonus' : 'hit');
                 }

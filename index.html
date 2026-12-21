@@ -222,7 +222,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v2.2.0</span></div>
+    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v2.3.0</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -279,6 +279,7 @@
         <button class="tab active" data-tab="sd">💾 Флешка SD (30 FPS)</button>
         <button class="tab" data-tab="anims">⚡ Встроенные (15)</button>
         <button class="tab" data-tab="text">🕒 Часы / Текст</button>
+        <button class="tab" data-tab="games">🎮 Игры / Автоигра</button>
         <button class="tab" data-tab="draw">🎨 Рисовалка</button>
         <button class="tab" data-tab="notify">🔔 Уведомления</button>
         <button class="tab" data-tab="cfg">⚙️ Устройство</button>
@@ -417,6 +418,7 @@
           </div>
           <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px;">
             <span>Счёт: <b id="gScore">0</b></span>
+            <span>Уровень: <b id="gLevel" style="color:#38bdf8;">1</b></span>
             <span>Рекорд: <b id="gBest">0</b></span>
           </div>
           <div class="sl" style="margin-bottom:8px;">
@@ -433,6 +435,16 @@
             <div class="muted" id="joyHint" style="margin-top:8px;text-align:center;">🧱 Води шарик влево-вправо (или стрелки/WASD на ПК)</div>
           </div>
           <button class="btn full" data-g="restart">🔁 Начать заново</button>
+        </div>
+        <div class="card" style="border-color:#22c55e;">
+          <h3>🤖 Автоигра на экране (ИИ-бот без браузера!)</h3>
+          <div class="muted" style="margin-bottom:8px;">Работает автономно внутри платы на 40 FPS — можно закрыть сайт и любоваться!</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button class="btn" data-autogame="auto_breakout">🧱 Авто-Арканоид</button>
+            <button class="btn" data-autogame="auto_snake">🐍 Авто-Змейка</button>
+            <button class="btn" data-autogame="auto_pong">🏓 Авто-Пинг-Понг</button>
+            <button class="btn" data-autogame="auto_shooter">👾 Авто-Шутер</button>
+          </div>
         </div>
       </div>
 
@@ -528,6 +540,15 @@
 
       <!-- 7. DEVICE / SETTINGS -->
       <div class="panel" id="tab-cfg">
+        <div class="card" style="border-color:#22c55e;">
+          <h3>🔌 Защита питания USB (в памяти платы)</h3>
+          <div class="muted" style="margin-bottom:8px;">Безопасный лимит тока для любого USB-порта (ПК, телевизор, повербанк, зарядка):</div>
+          <div id="webUsbPower" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <button class="btn" data-ma="500">💻 500 мА (ПК/ТВ)</button>
+            <button class="btn primary" data-ma="1200">⚡ 1200 мА (Стандарт)</button>
+            <button class="btn" data-ma="2000">🔋 2000 мА (БП 3А)</button>
+          </div>
+        </div>
         <div class="card">
           <h3>📡 Информация об устройстве</h3>
           <div id="cfgInfo" class="muted" style="line-height:1.7;">Нет данных...</div>
@@ -1532,7 +1553,20 @@
     b.onclick = () => {
       const st = parseInt(b.dataset.clk) || 0;
       document.querySelectorAll('#webClockGrid button[data-clk]').forEach(x => x.classList.toggle('primary', x === b));
-      sendCmd({ mode: 'clock', clock_style: st, pwr: true });
+      sendCmd({ mode: 'clock', clock_style: st, clock_ts: Math.floor(Date.now() / 1000), pwr: true });
+    };
+  });
+  document.querySelectorAll('button[data-autogame]').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('button[data-autogame]').forEach(x => x.classList.toggle('primary', x === b));
+      sendCmd({ mode: b.dataset.autogame, pwr: true });
+    };
+  });
+  document.querySelectorAll('#webUsbPower button[data-ma]').forEach(b => {
+    b.onclick = () => {
+      const ma = parseInt(b.dataset.ma) || 1200;
+      document.querySelectorAll('#webUsbPower button[data-ma]').forEach(x => x.classList.toggle('primary', x === b));
+      sendCmd({ usb_ma: ma });
     };
   });
   document.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => sendCmd({ notify: b.dataset.n, sec: 10 }); });
