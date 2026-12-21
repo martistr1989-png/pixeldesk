@@ -6,6 +6,9 @@
 <title>PixelDesk Studio — Облачное управление LED-экраном</title>
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#0b0f1a" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="PixelDeck" />
 <script src="mqtt.min.js"></script>
 <style>
   :root {
@@ -37,8 +40,9 @@
   .dot.on { background:var(--ok); box-shadow:0 0 8px var(--ok); }
   .dot.off { background:var(--err); }
 
-  .layout { display:grid; grid-template-columns:360px 1fr; gap:16px; align-items:start; }
-  @media (max-width: 880px) { .layout { grid-template-columns:1fr; } }
+  .layout { display:grid; grid-template-columns:360px minmax(0, 1fr); gap:16px; align-items:start; }
+  .layout > div { min-width:0; }
+  @media (max-width: 880px) { .layout { grid-template-columns:minmax(0, 1fr); } }
 
   .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; margin-bottom:14px; }
   .card h3 { margin:0 0 10px; font-size:15px; }
@@ -136,21 +140,27 @@
   .swatch.active { border-color:#fff; transform:scale(1.15); }
 
   @media (max-width: 760px) {
-    .app-shell { padding:10px 10px calc(24px + env(safe-area-inset-bottom, 0px)); }
+    html, body { width:100%; overflow-x:hidden; -webkit-text-size-adjust:100%; }
+    input, select, textarea { font-size:16px !important; } /* Prevent iOS Safari auto-zoom on focus! */
+    .app-shell { padding:8px 10px calc(24px + env(safe-area-inset-bottom, 0px)); width:100%; }
     .topbar { padding:10px 12px; gap:8px; border-radius:14px; margin-bottom:10px; }
     .brand { font-size:15px; width:100%; justify-content:space-between; }
-    .status-group { width:100%; display:grid; grid-template-columns:1fr 1fr auto; gap:6px; }
-    .pill { font-size:11px; padding:6px 8px; justify-content:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .ctrl-bar { padding:10px 12px; gap:8px; margin-bottom:10px; font-size:12px; }
+    .status-group { width:100%; display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+    .pill { font-size:11px; padding:6px 8px; justify-content:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+    .ctrl-bar { padding:9px 11px; gap:8px; margin-bottom:10px; font-size:12px; }
     .ctrl-bar > div:last-child { width:100%; display:flex; }
     .ctrl-bar > div:last-child .btn { flex:1; }
-    #previewCanvas { width:188px; height:188px; }
+    /* Compact iPhone Hero card: preview left + quick buttons right */
+    .hero-mob-grid { display:grid !important; grid-template-columns:112px 1fr; gap:10px; align-items:center; text-align:left !important; }
+    #previewCanvas { width:112px; height:112px; margin:0; border-radius:12px; }
+    .hero-mob-btns { margin-top:0 !important; gap:6px !important; }
+    .hero-mob-btns .btn { padding:8px 6px; font-size:12px; min-height:36px; }
     .sl { font-size:12px; gap:8px; }
     .sl span { width:68px; }
     .sl b { width:36px; }
     .tabs {
       display:flex; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch;
-      gap:6px; padding:2px 0 8px; margin-bottom:10px; scrollbar-width:none;
+      gap:6px; padding:2px 0 8px; margin-bottom:10px; scrollbar-width:none; max-width:100%;
     }
     .tabs::-webkit-scrollbar { display:none; }
     .tab { white-space:nowrap; flex:0 0 auto; padding:9px 12px; font-size:12px; border-radius:10px; }
@@ -161,11 +171,14 @@
     .anim-btn { padding:9px 8px; gap:7px; }
     .anim-ico { font-size:18px; }
     .anim-name { font-size:12px; }
-    .game-grid { grid-template-columns:repeat(2, 1fr); }
+    .game-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
     .joy-pad { width:196px; height:196px; }
     .joy-pad.mode-x { height:108px; }
-    .card { padding:12px; border-radius:14px; margin-bottom:10px; }
-    .btn { min-height:38px; }
+    .card { padding:11px; border-radius:14px; margin-bottom:10px; }
+    .btn { min-height:38px; font-size:12px; padding:8px 10px; }
+    .web-sd-grid { grid-template-columns:repeat(3, minmax(0, 1fr)) !important; gap:7px !important; }
+    .web-seg { width:100%; display:grid; grid-template-columns:1fr 1fr; }
+    .web-seg button { width:100%; padding:8px 6px; font-size:12px; }
   }
     .web-sd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(106px, 1fr)); gap: 10px; }
     .web-sd-card {
@@ -209,7 +222,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v2.1.1</span></div>
+    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v2.2.0</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -234,14 +247,17 @@
           <b style="font-size:14px;">Живое превью 16×16</b>
           <span class="muted" id="streamBadge">⚡ Нативно на ESP32</span>
         </div>
-        <canvas id="previewCanvas" width="260" height="260"></canvas>
-        <div class="muted" id="devMeta" style="margin-top:6px;">Ждём сигнал от ESP32...</div>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
-          <button class="btn ok" id="btnPwr">⚡ Вкл</button>
-          <button class="btn" id="btnRot">🔄 Поворот: 0°</button>
-          <button class="btn" id="btnFlip">🪞 Зеркало</button>
-          <button class="btn" id="btnSerp">〰️ Змейка</button>
+        <div class="hero-mob-grid">
+          <canvas id="previewCanvas" width="260" height="260"></canvas>
+          <div>
+            <div class="muted" id="devMeta" style="margin-bottom:8px;">Ждём сигнал от ESP32...</div>
+            <div class="hero-mob-btns" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+              <button class="btn ok" id="btnPwr">⚡ Вкл</button>
+              <button class="btn" id="btnRot">🔄 0°</button>
+              <button class="btn" id="btnFlip">🪞 Зеркало</button>
+              <button class="btn" id="btnSerp">〰️ Змейка</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -452,9 +468,19 @@
       <!-- 5. TEXT & CLOCK -->
       <div class="panel" id="tab-text">
         <div class="card">
-          <h3>🕒 Автономные интернет-часы (внутри ESP32)</h3>
-          <div class="muted" style="margin-bottom:10px;">Синхронизируются сами через интернет (UTC+5) и работают даже при выключенном браузере и ПК!</div>
-          <button class="btn primary full" id="btnShowClock">🕒 Включить часы на ESP32</button>
+          <h3>🕒 Автономные интернет-часы (8 стилей, 40 FPS)</h3>
+          <div class="muted" style="margin-bottom:10px;">Работают прямо внутри ESP32 (UTC+5) даже при выключенном браузере и телефоне — включил и забыл!</div>
+          <div id="webClockGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+            <button class="btn primary" data-clk="0">🕰️ Неон-классика</button>
+            <button class="btn" data-clk="1">🌈 Радужный неон</button>
+            <button class="btn" data-clk="2">🔥 Камин + Часы</button>
+            <button class="btn" data-clk="3">🌌 Космос + Часы</button>
+            <button class="btn" data-clk="4">🟢 Матрица + Часы</button>
+            <button class="btn" data-clk="5">🌅 Закат / Релакс</button>
+            <button class="btn" data-clk="6">❄️ Зимний снег</button>
+            <button class="btn" data-clk="7">🌙 Ночной янтарь</button>
+          </div>
+          <button class="btn primary full hidden" id="btnShowClock">🕒 Включить часы на ESP32</button>
         </div>
         <div class="card">
           <h3>💬 Бегущая строка (русский / английский)</h3>
@@ -476,13 +502,25 @@
       <!-- 6. NOTIFICATIONS -->
       <div class="panel" id="tab-notify">
         <div class="card">
-          <h3>🔔 Отправить мигающее уведомление на экран</h3>
-          <div class="muted" style="margin-bottom:12px;">Мигает 10 секунд поверх любого режима (можно отправить другу из другого города!).</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+          <h3>🔔 Анимированные уведомления (17 иконок РФ)</h3>
+          <div class="muted" style="margin-bottom:12px;">Мигает 10 секунд поверх любого режима (можно отправить на экран из другого города!).</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+            <button class="btn primary" data-n="tg">✈️ Telegram</button>
+            <button class="btn" style="background:#7c3aed;color:#fff;" data-n="max">🟣 MAX</button>
+            <button class="btn ok" data-n="wa">🟢 WhatsApp</button>
+            <button class="btn" style="background:#0077ff;color:#fff;" data-n="vk">🔵 VK</button>
+            <button class="btn" style="background:#e1306c;color:#fff;" data-n="ig">📸 Instagram</button>
+            <button class="btn" style="background:#dc2626;color:#fff;" data-n="mail">📧 Gmail / Почта</button>
+            <button class="btn" style="background:#00aaff;color:#fff;" data-n="avito">🟢 Авито</button>
+            <button class="btn" style="background:#005bff;color:#fff;" data-n="ozon">🛍️ Ozon</button>
+            <button class="btn" style="background:#a21caf;color:#fff;" data-n="wb">🟣 Wildberries</button>
+            <button class="btn" style="background:#15803d;color:#fff;" data-n="bank">💳 Банки ₽</button>
+            <button class="btn" style="background:#eab308;color:#111;" data-n="ya">🚕 Яндекс Go</button>
+            <button class="btn" style="background:#b91c1c;color:#fff;" data-n="yt">▶️ YouTube / VK</button>
+            <button class="btn" style="background:#111827;color:#2dd4bf;border:1px solid #f43f5e;" data-n="tt">🎵 TikTok</button>
+            <button class="btn" style="background:#1d4ed8;color:#fff;" data-n="gov">🛡️ Госуслуги</button>
             <button class="btn ok" data-n="call">📞 Звонок</button>
             <button class="btn err" data-n="alarm">⏰ Будильник</button>
-            <button class="btn primary" data-n="msg">💬 Сообщение</button>
-            <button class="btn" style="background:#ca8a04;color:#fff;" data-n="warn">⚠️ Внимание</button>
           </div>
           <button class="btn full" id="btnClearNotify">⏹️ Сбросить уведомление</button>
         </div>
@@ -870,9 +908,10 @@
         const slice = new Uint8Array(ab, dataStart + it.off, it.size);
         const fd = new FormData();
         fd.append('file', new Blob([slice]), it.file);
-        const up = await fetch(`http://${lastDevIp}/sd/upload?name=${encodeURIComponent(it.file)}`, { method: 'POST', body: fd });
+        const up = await fetch(`http://${lastDevIp}/sd/upload?name=${encodeURIComponent(it.file)}&quiet=1`, { method: 'POST', body: fd });
         if (up.ok) okCnt++;
       }
+      await fetch(`http://${lastDevIp}/sd/list?sync=1`).catch(() => {});
       hint.textContent = `✅ Восстановлено ${okCnt} / ${items.length} базовых анимаций на флешку!`;
       loadWebSd(false);
     } catch (e) {
@@ -1489,6 +1528,13 @@
   renderLetterChips();
 
   // Notifications
+  document.querySelectorAll('#webClockGrid button[data-clk]').forEach(b => {
+    b.onclick = () => {
+      const st = parseInt(b.dataset.clk) || 0;
+      document.querySelectorAll('#webClockGrid button[data-clk]').forEach(x => x.classList.toggle('primary', x === b));
+      sendCmd({ mode: 'clock', clock_style: st, pwr: true });
+    };
+  });
   document.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => sendCmd({ notify: b.dataset.n, sec: 10 }); });
   document.getElementById('btnClearNotify').onclick = () => sendCmd({ notify: 'clear' });
 
