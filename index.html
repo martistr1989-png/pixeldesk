@@ -222,7 +222,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v2.3.0</span></div>
+    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v2.4.0</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -494,6 +494,30 @@
           </div>
           <button class="btn primary full hidden" id="btnShowClock">🕒 Включить часы на ESP32</button>
         </div>
+        <div class="card" style="border-color:#0ea5e9;">
+          <h3>🌤️ Автономная погода (прямо на ESP32)</h3>
+          <div style="display:flex;gap:8px;">
+            <select id="selWebCity" style="margin:0;flex:1;">
+              <option value="54.7388,55.9721" selected>Уфа</option>
+              <option value="55.7558,37.6173">Москва</option>
+              <option value="59.9343,30.3351">Санкт-Петербург</option>
+              <option value="55.7961,49.1064">Казань</option>
+              <option value="56.8389,60.6057">Екатеринбург</option>
+              <option value="55.0084,82.9357">Новосибирск</option>
+              <option value="43.5855,39.7231">Сочи</option>
+            </select>
+            <button class="btn primary" id="btnWebWeather">🌤️ Показать</button>
+          </div>
+        </div>
+        <div class="card" style="border-color:#f97316;">
+          <h3>🍅 Таймер Помодоро</h3>
+          <div id="webPomoBtns" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button class="btn primary" data-pomo="25">🍅 25 мин (Фокус)</button>
+            <button class="btn ok" data-pomo="5">☕ 5 мин (Перерыв)</button>
+            <button class="btn" data-pomo="10">⏱️ 10 мин</button>
+            <button class="btn" data-pomo="45">🔥 45 мин</button>
+          </div>
+        </div>
         <div class="card">
           <h3>💬 Бегущая строка (русский / английский)</h3>
           <input id="inScrollText" type="text" value="С НОВЫМ ГОДОМ!" placeholder="Введи любой текст..." />
@@ -540,6 +564,19 @@
 
       <!-- 7. DEVICE / SETTINGS -->
       <div class="panel" id="tab-cfg">
+        <div class="card" style="border-color:#6366f1;">
+          <h3>🌙 Ночной режим по расписанию</h3>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <span class="muted">Авто-приглушение ночью в «Ночной янтарь»</span>
+            <input type="checkbox" id="chkWebNight" style="width:20px;height:20px;margin:0;" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px;">
+            <label class="muted">С часа<input id="inWebNFrom" type="number" min="0" max="23" value="23" /></label>
+            <label class="muted">До часа<input id="inWebNTo" type="number" min="0" max="23" value="7" /></label>
+            <label class="muted">Яркость %<input id="inWebNBri" type="number" min="2" max="40" value="6" /></label>
+          </div>
+          <button class="btn primary full" id="btnWebNightSave">💾 Сохранить ночной режим</button>
+        </div>
         <div class="card" style="border-color:#22c55e;">
           <h3>🔌 Защита питания USB (в памяти платы)</h3>
           <div class="muted" style="margin-bottom:8px;">Безопасный лимит тока для любого USB-порта (ПК, телевизор, повербанк, зарядка):</div>
@@ -1562,6 +1599,21 @@
       sendCmd({ mode: b.dataset.autogame, pwr: true });
     };
   });
+  document.getElementById('btnWebWeather').onclick = () => {
+    const [lat, lon] = (document.getElementById('selWebCity').value || '54.7388,55.9721').split(',');
+    sendCmd({ mode: 'weather', lat, lon, pwr: true });
+  };
+  document.querySelectorAll('#webPomoBtns button[data-pomo]').forEach(b => {
+    b.onclick = () => sendCmd({ mode: 'pomodoro', pomo_min: parseInt(b.dataset.pomo) || 25, pwr: true });
+  });
+  document.getElementById('btnWebNightSave').onclick = () => {
+    const en = document.getElementById('chkWebNight').checked;
+    const fr = parseInt(document.getElementById('inWebNFrom').value) || 23;
+    const to = parseInt(document.getElementById('inWebNTo').value) || 7;
+    const br = parseInt(document.getElementById('inWebNBri').value) || 6;
+    sendCmd({ night_en: en, night_from: fr, night_to: to, night_bri: br });
+    alert(en ? `🌙 Ночной режим включён (${fr}:00 – ${to}:00, яркость ${br}%)` : '☀️ Ночной режим выключен');
+  };
   document.querySelectorAll('#webUsbPower button[data-ma]').forEach(b => {
     b.onclick = () => {
       const ma = parseInt(b.dataset.ma) || 1200;
