@@ -120,6 +120,7 @@
     display:block; margin:10px auto; width:260px; height:260px; background:#050507;
     border:1px solid rgba(255,255,255,0.12); border-radius:18px; touch-action:none; cursor:crosshair; image-rendering:pixelated;
     box-shadow:0 0 32px rgba(10,132,255,0.24), 0 12px 28px rgba(0,0,0,0.35);
+    transition:box-shadow 0.4s ease, border-color 0.4s ease;
   }
   .sl { display:flex; align-items:center; gap:10px; font-size:13px; color:var(--muted); margin-bottom:8px; }
   .sl span { width:82px; }
@@ -231,9 +232,12 @@
   }
   .web-sd-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(112px, 1fr)); gap:10px; }
   .web-sd-card {
-    background:var(--card2); border:1px solid var(--border); border-radius:16px;
-    padding:6px; display:flex; flex-direction:column; gap:5px; position:relative; cursor:pointer;
-    transition:border-color 0.15s, transform 0.12s;
+    background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.07); border-radius:16px;
+    padding:5px; display:flex; flex-direction:column; gap:5px; position:relative; cursor:pointer;
+    transition:border-color 0.15s, transform 0.12s, background-color 0.15s;
+  }
+  html[data-theme="light"] .web-sd-card {
+    background:rgba(255,255,255,0.62); border:1px solid rgba(0,0,0,0.05);
   }
   .web-sd-card:hover { border-color:var(--accent); transform:translateY(-1px); }
   .web-sd-card.active { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-soft); }
@@ -273,7 +277,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">PixelDeck Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">3.0.1</span></div>
+    <div class="brand">PixelDeck Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">3.0.2</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -1734,11 +1738,20 @@
     const cw = canvas.width / 16;
     ctx.fillStyle = '#070a12';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    let sr = 0, sg = 0, sb = 0, sc = 0;
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
       const i = (y * 16 + x) * 3;
       const r = rgb[i], g = rgb[i+1], b = rgb[i+2];
+      if (r + g + b > 55) { sr += r; sg += g; sb += b; sc++; }
       ctx.fillStyle = (r || g || b) ? `rgb(${r},${g},${b})` : '#141c2f';
       ctx.fillRect(x * cw + 1, y * cw + 1, cw - 2, cw - 2);
+    }
+    if (tick % 4 === 0 && sc > 0) {
+      const gr = Math.min(255, Math.round(sr / sc * 1.15));
+      const gg = Math.min(255, Math.round(sg / sc * 1.15));
+      const gb = Math.min(255, Math.round(sb / sc * 1.15));
+      canvas.style.boxShadow = `0 0 36px rgba(${gr},${gg},${gb},0.55), 0 0 68px rgba(${gr},${gg},${gb},0.22), 0 12px 28px rgba(0,0,0,0.35)`;
+      canvas.style.borderColor = `rgba(${gr},${gg},${gb},0.55)`;
     }
     const now = performance.now();
     if (streamOverCloud && controlEnabled && (!activeOwnerId || activeOwnerId === myCtrlId) && client && client.connected && (now - lastCloudPush >= 260)) {
