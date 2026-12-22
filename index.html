@@ -277,7 +277,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">PixelDeck Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">3.0.2</span></div>
+    <div class="brand">PixelDeck Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">3.0.3</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -298,7 +298,7 @@
   <div class="layout">
     <!-- LEFT STICKY COLUMN: Preview + Device Controls -->
     <div>
-      <div class="card" style="text-align:center;">
+      <div class="card" id="webHeroCard" style="text-align:center;transition:background 0.4s ease;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
           <b style="font-size:14px;">Живое превью 16×16</b>
           <span class="muted" id="streamBadge">⚡ Нативно на ESP32</span>
@@ -1094,6 +1094,7 @@
     const stdMap = window.SD_STD_THUMBS || {};
     const metaMap = window.SD_STD_META || {};
     clips.sort((a,b) => a.name.localeCompare(b.name)).forEach(c => {
+      if (d.active && !webActiveSdClip) webActiveSdClip = d.active;
       const card = document.createElement('div');
       const active = d.active === c.name;
       const inPl = webPlSel.includes(c.name);
@@ -1160,6 +1161,7 @@
           return;
         }
         streamOverCloud = false; setStreamBadge();
+        webActiveSdClip = c.name;
         sendCmd({ mode: 'sd', clip: c.name });
         fetch(`http://${lastDevIp}/sd/play?name=${encodeURIComponent(c.name)}`).catch(() => {});
       };
@@ -1723,7 +1725,105 @@
   document.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => sendCmd({ notify: b.dataset.n, sec: 10 }); });
   document.getElementById('btnClearNotify').onclick = () => sendCmd({ notify: 'clear' });
 
+  // Zero-network live 20 FPS preview renderer for SD scenes on Web + Dynamic Ambient Glow!
+  let webActiveSdClip = '';
+  const WEB_SD_TO_ENG = {
+    '003_campfire_sparks.pdv': 'fire', '005_cozy_fireplace.pdv': 'fireplace', '006_aquarium.pdv': 'aquarium',
+    '008_rain_window.pdv': 'rain', '012_cyberpunk_city.pdv': 'cyberpunk', '014_firefly_forest.pdv': 'fireflies',
+    '015_neon_jellyfish.pdv': 'jellyfish', '017_lava_lamp.pdv': 'lava', '018_northern_aurora.pdv': 'aurora',
+    '020_matrix_rain.pdv': 'matrix', '021_black_hole.pdv': 'blackhole', '022_candle_warm.pdv': 'candle',
+    '023_xmas_tree.pdv': 'xmas_tree', '028_heartbeat.pdv': 'heartbeat', '029_ekg_pulse.pdv': 'ekg',
+    '030_portal_vortex.pdv': 'portal', '031_dna_helix.pdv': 'dna', '032_ocean_waves.pdv': 'ocean',
+    '033_fireworks.pdv': 'fireworks', '034_equalizer.pdv': 'disco'
+  };
+  const webSdBuf = new Uint8Array(16 * 16 * 3);
+  let webLastThumbClip = '', webLastThumbRgb = null;
+  function renderWebSdLive(name, t) {
+    const b = webSdBuf;
+    const put = (x, y, r, g, bl) => {
+      const ix = Math.round(x), iy = Math.round(y);
+      if (ix >= 0 && ix < 16 && iy >= 0 && iy < 16) {
+        const o = (iy * 16 + ix) * 3;
+        b[o] = Math.max(0, Math.min(255, r | 0)); b[o+1] = Math.max(0, Math.min(255, g | 0)); b[o+2] = Math.max(0, Math.min(255, bl | 0));
+      }
+    };
+    const add = (x, y, r, g, bl) => {
+      const ix = Math.round(x), iy = Math.round(y);
+      if (ix >= 0 && ix < 16 && iy >= 0 && iy < 16) {
+        const o = (iy * 16 + ix) * 3;
+        b[o] = Math.min(255, b[o] + Math.max(0, r | 0)); b[o+1] = Math.min(255, b[o+1] + Math.max(0, g | 0)); b[o+2] = Math.min(255, b[o+2] + Math.max(0, bl | 0));
+      }
+    };
+    if (name === '001_snowfall_stars.pdv') {
+      const baseH = [2.6,3.2,3.8,3.5,2.8,2.2,1.9,2.3,3.1,4.0,4.3,3.7,2.9,2.4,2.8,3.3];
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) put(x, y, 2, 4 + (y>>1), 14 + y);
+      for (let i = 0; i < 22; i++) {
+        const sx = (i * 7 + 3) % 16, sy = (i * 5 + 1) % 9;
+        const br = Math.pow(Math.max(0, Math.sin(t * (1.2 + (i % 4) * 0.4) + i * 1.7)), 3);
+        if (br > 0.1) add(sx, sy, 210 * br, 225 * br, 255 * br);
+      }
+      for (let x = 0; x < 16; x++) {
+        const h = baseH[x] + 0.55 * Math.sin(t * 0.8 + x * 0.45);
+        for (let y = Math.floor(16 - h); y < 16; y++) put(x, y, y < 16 - h + 0.9 ? 235 : 140, y < 16 - h + 0.9 ? 246 : 190, 255);
+      }
+      for (let i = 0; i < 16; i++) {
+        const fy = (i * 2.3 + t * (2.6 + (i % 3) * 0.9)) % 14;
+        const fx = (i * 3.7 + Math.sin(t * 1.4 + i) * 1.1 + 16) % 16;
+        put(fx, fy, 235, 248, 255);
+      }
+      return b;
+    }
+    if (name === '002_starfield_comet.pdv') {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) put(x, y, 1, 2, 8 + (y>>2));
+      for (let i = 0; i < 36; i++) {
+        const sx = (i * 11 + 5) % 16, sy = (i * 7 + 2) % 16;
+        const br = Math.pow(Math.max(0, Math.sin(t * (1.1 + (i % 5) * 0.35) + i * 2.1)), 3.2);
+        if (br > 0.08) add(sx, sy, 220 * br, 235 * br, 255 * br);
+      }
+      const ct = (t * 0.65) % 2.4;
+      if (ct < 1.0) {
+        const sx = ct * 18 - 1, sy = 2 + ct * 8;
+        for (let k = 0; k < 5; k++) { const f = 1 - k * 0.2; add(sx - k, sy - k * 0.5, 255 * f, 235 * f, 160 * f); }
+      }
+      return b;
+    }
+    if (name === '004_radar_targets.pdv') {
+      b.fill(0);
+      const ang = (t * 2.4) % (Math.PI * 2);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const r = Math.hypot(x - 7.5, y - 7.5);
+        if (r <= 7.6) {
+          if (Math.abs(r - 7.2) < 0.45 || Math.abs(r - 3.8) < 0.4) put(x, y, 0, 26, 12);
+          const a = Math.atan2(y - 7.5, x - 7.5);
+          const d = ((ang - a) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          if (d < 1.6) { const tr = Math.pow(1 - d / 1.6, 2.2); add(x, y, 10 * tr, 235 * tr, 65 * tr); }
+        }
+      }
+      return b;
+    }
+    if (WEB_SD_TO_ENG[name]) {
+      const prev = eng.mode; eng.mode = WEB_SD_TO_ENG[name];
+      const out = eng.step(); eng.mode = prev;
+      return out;
+    }
+    const stdMap = window.SD_STD_THUMBS || {};
+    if (stdMap[name]) {
+      if (webLastThumbClip !== name) {
+        const bin = atob(stdMap[name]), arr = new Uint8Array(768);
+        for (let i = 0; i < 768 && i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        webLastThumbRgb = arr; webLastThumbClip = name;
+      }
+      if (webLastThumbRgb) {
+        const pulse = 0.88 + 0.14 * Math.sin(t * 2.6);
+        for (let i = 0; i < 768; i++) b[i] = Math.min(255, (webLastThumbRgb[i] * pulse) | 0);
+        return b;
+      }
+    }
+    return null;
+  }
+
   // Render preview (20 FPS) + Cloud frame stream (~8 FPS when non-native mode is active)
+  const webHeroCardEl = document.getElementById('webHeroCard');
   let lastCloudPush = 0;
   let tick = 0;
   setInterval(() => {
@@ -1734,7 +1834,7 @@
         document.getElementById('valHue').textContent = eng.hueShift + '°';
       }
     }
-    const rgb = eng.step();
+    const rgb = (!streamOverCloud && webActiveSdClip && renderWebSdLive(webActiveSdClip, performance.now() * 0.001)) || eng.step();
     const cw = canvas.width / 16;
     ctx.fillStyle = '#070a12';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1746,12 +1846,15 @@
       ctx.fillStyle = (r || g || b) ? `rgb(${r},${g},${b})` : '#141c2f';
       ctx.fillRect(x * cw + 1, y * cw + 1, cw - 2, cw - 2);
     }
-    if (tick % 4 === 0 && sc > 0) {
-      const gr = Math.min(255, Math.round(sr / sc * 1.15));
-      const gg = Math.min(255, Math.round(sg / sc * 1.15));
-      const gb = Math.min(255, Math.round(sb / sc * 1.15));
-      canvas.style.boxShadow = `0 0 36px rgba(${gr},${gg},${gb},0.55), 0 0 68px rgba(${gr},${gg},${gb},0.22), 0 12px 28px rgba(0,0,0,0.35)`;
-      canvas.style.borderColor = `rgba(${gr},${gg},${gb},0.55)`;
+    if (tick % 2 === 0 && sc > 0) {
+      const gr = Math.min(255, Math.round(sr / sc * 1.18));
+      const gg = Math.min(255, Math.round(sg / sc * 1.18));
+      const gb = Math.min(255, Math.round(sb / sc * 1.18));
+      canvas.style.boxShadow = `0 0 36px rgba(${gr},${gg},${gb},0.62), 0 0 72px rgba(${gr},${gg},${gb},0.25), 0 12px 28px rgba(0,0,0,0.35)`;
+      canvas.style.borderColor = `rgba(${gr},${gg},${gb},0.58)`;
+      if (webHeroCardEl) {
+        webHeroCardEl.style.background = `radial-gradient(circle at 50% 32%, rgba(${gr},${gg},${gb},0.18) 0%, transparent 68%), var(--card)`;
+      }
     }
     const now = performance.now();
     if (streamOverCloud && controlEnabled && (!activeOwnerId || activeOwnerId === myCtrlId) && client && client.connected && (now - lastCloudPush >= 260)) {
