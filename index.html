@@ -222,7 +222,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v2.4.0</span></div>
+    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v2.5.0</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -516,6 +516,37 @@
             <button class="btn ok" data-pomo="5">☕ 5 мин (Перерыв)</button>
             <button class="btn" data-pomo="10">⏱️ 10 мин</button>
             <button class="btn" data-pomo="45">🔥 45 мин</button>
+          </div>
+        </div>
+        <div class="card" style="border-color:#22c55e;">
+          <h3>📈 Курсы валют, крипта и TG-подписчики (автономно на ESP32)</h3>
+          <div id="webTickerBtns" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px;">
+            <button class="btn" data-tk="usd">💵 USD ₽</button>
+            <button class="btn" data-tk="eur">💶 EUR ₽</button>
+            <button class="btn" data-tk="btc">₿ BTC $</button>
+            <button class="btn" data-tk="eth">♦ ETH $</button>
+            <button class="btn" data-tk="ton">💎 TON $</button>
+            <button class="btn primary" data-tk="tg">✈️ TG канал</button>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <input id="inWebTgCh" type="text" value="durov" placeholder="Канал TG (без @, напр. durov)" style="margin:0;flex:1;" />
+            <button class="btn primary" id="btnWebTgSubs">✈️ Показать</button>
+          </div>
+        </div>
+        <div class="card" style="border-color:#f59e0b;">
+          <h3>🌅 Рассвет-будильник (мягкое пробуждение)</h3>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <span class="muted">Экран плавно разгорается как восход солнца перед будильником</span>
+            <input type="checkbox" id="chkWebAlarm" style="width:20px;height:20px;margin:0;" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px;">
+            <label class="muted">Час<input id="inWebAlH" type="number" min="0" max="23" value="7" /></label>
+            <label class="muted">Мин<input id="inWebAlM" type="number" min="0" max="59" value="30" /></label>
+            <label class="muted">Длит. мин<input id="inWebAlDur" type="number" min="5" max="45" value="15" /></label>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <button class="btn primary" id="btnWebAlarmSave">💾 Сохранить</button>
+            <button class="btn" style="background:#d97706;color:#fff;" id="btnWebAlarmTest">🌅 Тест 30 сек</button>
           </div>
         </div>
         <div class="card">
@@ -1606,6 +1637,25 @@
   document.querySelectorAll('#webPomoBtns button[data-pomo]').forEach(b => {
     b.onclick = () => sendCmd({ mode: 'pomodoro', pomo_min: parseInt(b.dataset.pomo) || 25, pwr: true });
   });
+  document.querySelectorAll('#webTickerBtns button[data-tk]').forEach(b => {
+    b.onclick = () => {
+      const q = (document.getElementById('inWebTgCh').value || 'durov').replace(/^@/, '').trim() || 'durov';
+      sendCmd({ mode: 'ticker', ticker_type: b.dataset.tk, ticker_q: q, pwr: true });
+    };
+  });
+  document.getElementById('btnWebTgSubs').onclick = () => {
+    const q = (document.getElementById('inWebTgCh').value || 'durov').replace(/^@/, '').trim() || 'durov';
+    sendCmd({ mode: 'ticker', ticker_type: 'tg', ticker_q: q, pwr: true });
+  };
+  document.getElementById('btnWebAlarmSave').onclick = () => {
+    const en = document.getElementById('chkWebAlarm').checked;
+    const h = parseInt(document.getElementById('inWebAlH').value) || 7;
+    const m = parseInt(document.getElementById('inWebAlM').value) || 30;
+    const dur = parseInt(document.getElementById('inWebAlDur').value) || 15;
+    sendCmd({ alarm_en: en, alarm_h: h, alarm_m: m, alarm_dur: dur });
+    alert(en ? `🌅 Рассвет-будильник установлен на ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}` : '🌅 Рассвет-будильник выключен');
+  };
+  document.getElementById('btnWebAlarmTest').onclick = () => sendCmd({ alarm_test: true, pwr: true });
   document.getElementById('btnWebNightSave').onclick = () => {
     const en = document.getElementById('chkWebNight').checked;
     const fr = parseInt(document.getElementById('inWebNFrom').value) || 23;
