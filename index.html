@@ -222,7 +222,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v2.5.0</span></div>
+    <div class="brand">🌐 PixelDeck Cloud Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">v2.5.1</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -520,17 +520,18 @@
         </div>
         <div class="card" style="border-color:#22c55e;">
           <h3>📈 Курсы валют, крипта и TG-подписчики (автономно на ESP32)</h3>
-          <div id="webTickerBtns" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px;">
+          <div class="muted" style="margin-bottom:8px;">Нажми на любую валюту — курс сразу появится на экране (ЦБ РФ / CoinGecko):</div>
+          <div id="webTickerBtns" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
             <button class="btn" data-tk="usd">💵 USD ₽</button>
             <button class="btn" data-tk="eur">💶 EUR ₽</button>
             <button class="btn" data-tk="btc">₿ BTC $</button>
             <button class="btn" data-tk="eth">♦ ETH $</button>
             <button class="btn" data-tk="ton">💎 TON $</button>
-            <button class="btn primary" data-tk="tg">✈️ TG канал</button>
           </div>
+          <div class="muted" style="margin-bottom:4px;">✈️ Счётчик подписчиков Telegram-канала:</div>
           <div style="display:flex;gap:8px;">
             <input id="inWebTgCh" type="text" value="durov" placeholder="Канал TG (без @, напр. durov)" style="margin:0;flex:1;" />
-            <button class="btn primary" id="btnWebTgSubs">✈️ Показать</button>
+            <button class="btn primary" id="btnWebTgSubs">✈️ Подписчики</button>
           </div>
         </div>
         <div class="card" style="border-color:#f59e0b;">
