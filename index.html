@@ -277,7 +277,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">PixelDeck Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">3.0.3</span></div>
+    <div class="brand">PixelDeck Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">3.1.0</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -312,6 +312,12 @@
               <button class="btn" id="btnRot">🔄 0°</button>
               <button class="btn" id="btnFlip">🪞 Зеркало</button>
               <button class="btn" id="btnSerp">〰️ Змейка</button>
+            </div>
+            <div id="webQuickScenes" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;">
+              <button class="btn" data-wscene="cozy" style="padding:7px 4px;font-size:11px;">🔥 Уют</button>
+              <button class="btn" data-wscene="focus" style="padding:7px 4px;font-size:11px;">💻 Фокус</button>
+              <button class="btn" data-wscene="sleep" style="padding:7px 4px;font-size:11px;">🌙 Сон</button>
+              <button class="btn" data-wscene="morning" style="padding:7px 4px;font-size:11px;">☀️ Утро</button>
             </div>
           </div>
         </div>
@@ -1883,6 +1889,26 @@
     const cur = document.documentElement.getAttribute('data-theme') || 'dark';
     applyWebTheme(cur === 'dark' ? 'light' : 'dark');
   };
+  document.querySelectorAll('#webQuickScenes button[data-wscene]').forEach(btn => {
+    btn.onclick = () => {
+      const sc = btn.dataset.wscene;
+      streamOverCloud = false; setStreamBadge();
+      if (sc === 'cozy') {
+        webActiveSdClip = '005_cozy_fireplace.pdv';
+        sendCmd({ mode: 'sd', clip: '005_cozy_fireplace.pdv', bri: 45, pwr: true });
+      } else if (sc === 'focus') {
+        webActiveSdClip = '';
+        sendCmd({ mode: 'pomodoro', pomo_min: 25, bri: 65, pwr: true });
+      } else if (sc === 'sleep') {
+        webActiveSdClip = '';
+        sendCmd({ mode: 'clock', clock_style: 7, bri: 6, pwr: true });
+      } else if (sc === 'morning') {
+        webActiveSdClip = '';
+        const [lat, lon] = (document.getElementById('selWebCity').value || '54.7388,55.9721').split(',');
+        sendCmd({ mode: 'weather', lat, lon, bri: 70, pwr: true });
+      }
+    };
+  });
 
   // Living blurred LED pixel mosaic behind Login card (cozy campfire + twinkling stars + aurora)
   (function initLoginPixelBg() {
