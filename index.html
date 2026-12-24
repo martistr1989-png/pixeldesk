@@ -277,7 +277,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">PixelDeck Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">3.3.0</span></div>
+    <div class="brand">PixelDeck Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">3.4.0</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -313,13 +313,20 @@
               <button class="btn" id="btnFlip">🪞 Зеркало</button>
               <button class="btn" id="btnSerp">〰️ Змейка</button>
             </div>
-            <div id="webQuickScenes" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;">
-              <button class="btn" data-wscene="cozy" style="padding:7px 4px;font-size:11px;">🔥 Уют</button>
-              <button class="btn" data-wscene="focus" style="padding:7px 4px;font-size:11px;">💻 Фокус</button>
-              <button class="btn" data-wscene="sleep" style="padding:7px 4px;font-size:11px;">🌙 Сон</button>
-              <button class="btn" data-wscene="morning" style="padding:7px 4px;font-size:11px;">☀️ Утро</button>
-            </div>
           </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <b style="font-size:14px;">📱 Мои устройства</b>
+          <button class="btn" id="btnWebToggleAddDev" style="padding:5px 10px;font-size:11px;">➕ Добавить</button>
+        </div>
+        <div id="webDevicesList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <div id="webAddDevBox" class="hidden" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+          <input id="inWebAddId" type="text" placeholder="ID экрана (PD-52EF3C) или QR-ссылка" style="margin-bottom:6px;" />
+          <input id="inWebAddName" type="text" placeholder="Название (Стол, Спальня...)" style="margin-bottom:6px;" />
+          <button class="btn ok full" id="btnWebAddSave" style="padding:7px;font-size:12px;">✅ Сохранить экран</button>
         </div>
       </div>
 
@@ -553,22 +560,25 @@
             <button class="btn" data-clk="5">🌅 Закат / Релакс</button>
             <button class="btn" data-clk="6">❄️ Зимний снег</button>
             <button class="btn" data-clk="7">🌙 Ночной янтарь</button>
+            <button class="btn" data-clk="8" style="grid-column:1/-1;">🌤️ Часы + Погода (на одном экране)</button>
           </div>
           <button class="btn primary full hidden" id="btnShowClock">🕒 Включить часы на ESP32</button>
         </div>
         <div class="card" style="border-color:#0ea5e9;">
-          <h3>🌤️ Автономная погода (прямо на ESP32)</h3>
-          <div style="display:flex;gap:8px;">
-            <select id="selWebCity" style="margin:0;flex:1;">
-              <option value="54.7388,55.9721" selected>Уфа</option>
-              <option value="55.7558,37.6173">Москва</option>
-              <option value="59.9343,30.3351">Санкт-Петербург</option>
-              <option value="55.7961,49.1064">Казань</option>
-              <option value="56.8389,60.6057">Екатеринбург</option>
-              <option value="55.0084,82.9357">Новосибирск</option>
-              <option value="43.5855,39.7231">Сочи</option>
-            </select>
+          <h3>🌤️ Автономная погода (любой город России)</h3>
+          <div style="display:flex;gap:8px;margin-bottom:6px;">
+            <input id="inWebCitySearch" type="text" placeholder="Введи любой город (Стерлитамак, Ишимбай...)" autocomplete="off" style="margin:0;flex:1;" />
             <button class="btn primary" id="btnWebWeather">🌤️ Показать</button>
+          </div>
+          <div id="webCitySuggest" class="hidden" style="background:var(--card2);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;overflow:hidden;"></div>
+          <div id="webCityBadge" class="muted" style="font-size:11px;margin-bottom:6px;">📍 Выбран: <b>Стерлитамак</b></div>
+          <div id="webCityChips" style="display:flex;flex-wrap:wrap;gap:5px;">
+            <button type="button" class="btn" data-wqcity="Стерлитамак|53.6246|55.9502" style="padding:4px 9px;font-size:11px;">Стерлитамак</button>
+            <button type="button" class="btn" data-wqcity="Уфа|54.7388|55.9721" style="padding:4px 9px;font-size:11px;">Уфа</button>
+            <button type="button" class="btn" data-wqcity="Москва|55.7558|37.6173" style="padding:4px 9px;font-size:11px;">Москва</button>
+            <button type="button" class="btn" data-wqcity="Санкт-Петербург|59.9343|30.3351" style="padding:4px 9px;font-size:11px;">Питер</button>
+            <button type="button" class="btn" data-wqcity="Казань|55.7961|49.1064" style="padding:4px 9px;font-size:11px;">Казань</button>
+            <button type="button" class="btn" data-wqcity="Екатеринбург|56.8389|60.6057" style="padding:4px 9px;font-size:11px;">Екб</button>
           </div>
         </div>
         <div class="card" style="border-color:#f97316;">
@@ -900,7 +910,10 @@
           return;
         }
         const st = JSON.parse(payload.toString());
-        if (st.device_id) activeDevId = st.device_id;
+        if (st.device_id) {
+          upsertWebDevice({ id: st.device_id, ip: st.ip || '', online: !!st.online, ver: st.ver || '' });
+          if (activeDevId === 'all' || !activeDevId) activeDevId = st.device_id;
+        }
         document.getElementById('devDot').className = 'dot ' + (st.online ? 'on' : 'off');
         document.getElementById('devName').textContent = st.online ? `${st.device_id} • Онлайн` : `${st.device_id || 'Экран'} • Оффлайн`;
         if (st.online) {
@@ -1682,7 +1695,9 @@
     b.onclick = () => {
       const st = parseInt(b.dataset.clk) || 0;
       document.querySelectorAll('#webClockGrid button[data-clk]').forEach(x => x.classList.toggle('primary', x === b));
-      sendCmd({ mode: 'clock', clock_style: st, clock_ts: Math.floor(Date.now() / 1000), pwr: true });
+      const p = { mode: 'clock', clock_style: st, clock_ts: Math.floor(Date.now() / 1000), pwr: true };
+      if (st === 8) { p.lat = webCity.lat; p.lon = webCity.lon; }
+      sendCmd(p);
     };
   });
   document.querySelectorAll('button[data-autogame]').forEach(b => {
@@ -1691,10 +1706,160 @@
       sendCmd({ mode: b.dataset.autogame, pwr: true });
     };
   });
-  document.getElementById('btnWebWeather').onclick = () => {
-    const [lat, lon] = (document.getElementById('selWebCity').value || '54.7388,55.9721').split(',');
-    sendCmd({ mode: 'weather', lat, lon, pwr: true });
+  // Live Search for ANY Russian city on pixeldesk.ru
+  let webCity = { name: 'Стерлитамак', lat: '53.6246', lon: '55.9502' };
+  try {
+    const raw = localStorage.getItem('pd_web_city_v2');
+    if (raw) { const p = JSON.parse(raw); if (p && p.name && p.lat && p.lon) webCity = p; }
+  } catch (_) {}
+  function applyWebCity(name, lat, lon, sendNow) {
+    webCity = { name: String(name), lat: String(lat), lon: String(lon) };
+    try { localStorage.setItem('pd_web_city_v2', JSON.stringify(webCity)); } catch (_) {}
+    const bdg = document.getElementById('webCityBadge');
+    if (bdg) bdg.innerHTML = `📍 Выбран: <b>${webCity.name}</b>`;
+    const inp = document.getElementById('inWebCitySearch');
+    if (inp) inp.value = webCity.name;
+    const box = document.getElementById('webCitySuggest');
+    if (box) box.classList.add('hidden');
+    if (sendNow) sendCmd({ mode: 'weather', lat: webCity.lat, lon: webCity.lon, pwr: true });
+  }
+  applyWebCity(webCity.name, webCity.lat, webCity.lon, false);
+  let webCityT = null;
+  document.getElementById('inWebCitySearch').oninput = (e) => {
+    const q = (e.target.value || '').trim();
+    const box = document.getElementById('webCitySuggest');
+    clearTimeout(webCityT);
+    if (q.length < 2) { box.classList.add('hidden'); return; }
+    webCityT = setTimeout(async () => {
+      try {
+        box.innerHTML = '<div style="padding:8px 10px;font-size:12px;opacity:.7;">🔍 Ищу города...</div>';
+        box.classList.remove('hidden');
+        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=ru&format=json`);
+        const d = await r.json();
+        let list = (d && d.results) ? d.results : [];
+        list.sort((a, b) => (b.country_code === 'RU' ? 1 : 0) - (a.country_code === 'RU' ? 1 : 0));
+        if (!list.length) { box.innerHTML = '<div style="padding:8px 10px;font-size:12px;opacity:.7;">Город не найден</div>'; return; }
+        box.innerHTML = '';
+        list.slice(0, 6).forEach(it => {
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.style.cssText = 'display:block;width:100%;text-align:left;padding:9px 10px;background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);font-size:12px;cursor:pointer;';
+          const sub = [it.admin1, it.country_code].filter(Boolean).join(', ');
+          row.innerHTML = `<b>${it.name}</b> <span style="opacity:.65;font-size:11px;">${sub}</span>`;
+          row.onclick = () => applyWebCity(it.name, Number(it.latitude).toFixed(4), Number(it.longitude).toFixed(4), true);
+          box.appendChild(row);
+        });
+      } catch (_) {
+        box.innerHTML = '<div style="padding:8px 10px;font-size:12px;color:#ef4444;">Ошибка поиска</div>';
+      }
+    }, 320);
   };
+  document.querySelectorAll('#webCityChips button[data-wqcity]').forEach(b => {
+    b.onclick = () => { const [nm, lt, ln] = b.dataset.wqcity.split('|'); applyWebCity(nm, lt, ln, true); };
+  });
+  document.getElementById('btnWebWeather').onclick = () => applyWebCity(webCity.name, webCity.lat, webCity.lon, true);
+
+  // ===================== WEB MY DEVICES MANAGER + QR URL LOGIN =====================
+  let webDevices = [];
+  try { webDevices = JSON.parse(localStorage.getItem('pd_web_devices_v1') || '[]') || []; } catch (_) { webDevices = []; }
+  function saveWebDevices() { try { localStorage.setItem('pd_web_devices_v1', JSON.stringify(webDevices)); } catch (_) {} }
+  function upsertWebDevice(info) {
+    if (!info || !info.id) return;
+    const id = String(info.id).trim().toUpperCase();
+    let d = webDevices.find(x => x.id === id);
+    if (!d) {
+      d = { id, name: info.name || ('Экран ' + id.slice(-4)), ip: info.ip || '', online: !!info.online, ver: info.ver || '' };
+      webDevices.push(d);
+    } else {
+      if (info.name) d.name = info.name;
+      if (info.ip) d.ip = info.ip;
+      if (typeof info.online === 'boolean') d.online = info.online;
+      if (info.ver) d.ver = info.ver;
+    }
+    saveWebDevices();
+    renderWebDevices();
+  }
+  function renderWebDevices() {
+    const box = document.getElementById('webDevicesList');
+    if (!box) return;
+    if (!webDevices.length) {
+      box.innerHTML = '<div class="muted" style="font-size:12px;">Экраны появятся автоматически при подключении к облаку или нажми «➕ Добавить».</div>';
+      return;
+    }
+    box.innerHTML = '';
+    webDevices.forEach(d => {
+      const isAct = (activeDevId === d.id) || (webDevices.length === 1);
+      const row = document.createElement('div');
+      row.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;border-radius:10px;border:1.5px solid ${isAct ? 'var(--accent)' : 'var(--border)'};background:${isAct ? 'rgba(56,189,248,0.1)' : 'var(--card2)'};cursor:pointer;`;
+      const left = document.createElement('div');
+      left.style.cssText = 'flex:1;min-width:0;';
+      left.innerHTML = `<div style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;"><span class="dot ${d.online ? 'on' : 'off'}"></span>${d.name}</div><div style="font-size:10px;opacity:.65;">${d.id}${d.ip ? ' • ' + d.ip : ''}</div>`;
+      left.onclick = () => {
+        activeDevId = d.id;
+        if (d.ip) lastDevIp = d.ip;
+        renderWebDevices();
+      };
+      const acts = document.createElement('div');
+      acts.style.cssText = 'display:flex;gap:4px;';
+      const bRen = document.createElement('button');
+      bRen.className = 'btn'; bRen.style.cssText = 'padding:4px 7px;font-size:11px;'; bRen.textContent = '✏️';
+      bRen.onclick = (e) => { e.stopPropagation(); const nm = prompt('Название экрана:', d.name); if (nm && nm.trim()) { d.name = nm.trim(); saveWebDevices(); renderWebDevices(); } };
+      const bRst = document.createElement('button');
+      bRst.className = 'btn'; bRst.style.cssText = 'padding:4px 7px;font-size:11px;'; bRst.textContent = '♻️'; bRst.title = 'Сбросить на заводские (передать другому)';
+      bRst.onclick = (e) => {
+        e.stopPropagation();
+        if (!confirm(`Сбросить «${d.name}» (${d.id}) на заводские настройки и отвязать?`)) return;
+        const prev = activeDevId; activeDevId = d.id; sendCmd({ cmd: 'factory_reset' }); activeDevId = prev;
+        webDevices = webDevices.filter(x => x.id !== d.id);
+        saveWebDevices();
+        if (activeDevId === d.id) activeDevId = webDevices[0] ? webDevices[0].id : 'all';
+        renderWebDevices();
+      };
+      const bDel = document.createElement('button');
+      bDel.className = 'btn err'; bDel.style.cssText = 'padding:4px 7px;font-size:11px;'; bDel.textContent = '🗑️';
+      bDel.onclick = (e) => {
+        e.stopPropagation();
+        if (!confirm(`Удалить «${d.name}» из списка?`)) return;
+        webDevices = webDevices.filter(x => x.id !== d.id);
+        saveWebDevices();
+        if (activeDevId === d.id) activeDevId = webDevices[0] ? webDevices[0].id : 'all';
+        renderWebDevices();
+      };
+      acts.append(bRen, bRst, bDel);
+      row.append(left, acts);
+      box.appendChild(row);
+    });
+  }
+  renderWebDevices();
+  document.getElementById('btnWebToggleAddDev').onclick = () => document.getElementById('webAddDevBox').classList.toggle('hidden');
+  document.getElementById('btnWebAddSave').onclick = () => {
+    const raw = (document.getElementById('inWebAddId').value || '').trim();
+    const nm  = (document.getElementById('inWebAddName').value || '').trim();
+    if (!raw) return;
+    let devId = raw;
+    if (raw.includes('id=')) { try { devId = new URLSearchParams(raw.split('?')[1]).get('id') || raw; } catch (_) {} }
+    devId = devId.toUpperCase();
+    upsertWebDevice({ id: devId, name: nm || ('Экран ' + devId.slice(-4)), online: false });
+    activeDevId = devId;
+    document.getElementById('inWebAddId').value = '';
+    document.getElementById('inWebAddName').value = '';
+    document.getElementById('webAddDevBox').classList.add('hidden');
+    renderWebDevices();
+  };
+  // QR-code auto-fill login from URL: https://pixeldesk.ru/?u=user&p=pass&id=PD-XXXXXX
+  try {
+    const usp = new URLSearchParams(window.location.search);
+    if (usp.get('id')) {
+      const qid = usp.get('id').trim().toUpperCase();
+      upsertWebDevice({ id: qid, name: 'Экран ' + qid.slice(-4), online: false });
+      activeDevId = qid;
+    }
+    if (usp.get('u') && usp.get('p')) {
+      document.getElementById('inUser').value = usp.get('u');
+      document.getElementById('inPass').value = usp.get('p');
+      connectCloud(usp.get('u'), usp.get('p'));
+    }
+  } catch (_) {}
   document.querySelectorAll('#webPomoBtns button[data-pomo]').forEach(b => {
     b.onclick = () => sendCmd({ mode: 'pomodoro', pomo_min: parseInt(b.dataset.pomo) || 25, pwr: true });
   });
@@ -1889,26 +2054,6 @@
     const cur = document.documentElement.getAttribute('data-theme') || 'dark';
     applyWebTheme(cur === 'dark' ? 'light' : 'dark');
   };
-  document.querySelectorAll('#webQuickScenes button[data-wscene]').forEach(btn => {
-    btn.onclick = () => {
-      const sc = btn.dataset.wscene;
-      streamOverCloud = false; setStreamBadge();
-      if (sc === 'cozy') {
-        webActiveSdClip = '005_cozy_fireplace.pdv';
-        sendCmd({ mode: 'sd', clip: '005_cozy_fireplace.pdv', bri: 45, pwr: true });
-      } else if (sc === 'focus') {
-        webActiveSdClip = '';
-        sendCmd({ mode: 'pomodoro', pomo_min: 25, bri: 65, pwr: true });
-      } else if (sc === 'sleep') {
-        webActiveSdClip = '';
-        sendCmd({ mode: 'clock', clock_style: 7, bri: 6, pwr: true });
-      } else if (sc === 'morning') {
-        webActiveSdClip = '';
-        const [lat, lon] = (document.getElementById('selWebCity').value || '54.7388,55.9721').split(',');
-        sendCmd({ mode: 'weather', lat, lon, bri: 70, pwr: true });
-      }
-    };
-  });
 
   // Living blurred LED pixel mosaic behind Login card (cozy campfire + twinkling stars + aurora)
   (function initLoginPixelBg() {
