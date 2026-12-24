@@ -263,21 +263,29 @@
   <div class="login-card">
     <div style="font-size:44px;margin-bottom:8px;">✨</div>
     <h2 style="margin:0 0 6px;letter-spacing:-0.02em;">PixelDeck Studio</h2>
-    <p class="muted" style="margin:0 0 22px;">Управление LED-экраном из любой точки мира — компьютер дома не нужен</p>
-    <input id="inUser" type="text" placeholder="Введите ваш логин" autocomplete="username" />
+    <div id="qrWelcomeBox" class="hidden" style="background:rgba(56,189,248,0.12);border:1.5px solid rgba(56,189,248,0.45);border-radius:14px;padding:12px;margin:10px 0 14px;text-align:left;">
+      <div style="font-size:13px;font-weight:700;color:#38bdf8;margin-bottom:6px;" id="qrWelcomeTitle">✨ Экран найден!</div>
+      <div class="muted" style="font-size:12px;margin-bottom:10px;">На Android удобнее управлять через приложение (работает и по Bluetooth без Wi-Fi). На iPhone и ПК — просто войди ниже:</div>
+      <a href="PixelDeck-Android.apk" download class="btn ok full" style="text-decoration:none;text-align:center;display:block;padding:10px;font-size:13px;">📱 Скачать приложение Android</a>
+    </div>
+    <p class="muted" style="margin:0 0 18px;">Придумай свой логин и пароль (или введи те же, что в Android-приложении) — регистрация не нужна!</p>
+    <input id="inUser" type="text" placeholder="Твой логин" value="" autocomplete="off" />
     <div style="position:relative;margin-bottom:10px;">
-      <input id="inPass" type="password" placeholder="Введите ваш пароль" autocomplete="current-password" style="margin-bottom:0;padding-right:44px;" />
+      <input id="inPass" type="password" placeholder="Твой пароль (мин. 4 символа)" value="" autocomplete="off" style="margin-bottom:0;padding-right:44px;" />
       <button type="button" id="btnTogglePass" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;width:36px;height:36px;">👁️</button>
     </div>
-    <button class="btn primary full" id="btnLogin">Войти в личный кабинет</button>
+    <button class="btn primary full" id="btnLogin">Войти / Создать кабинет</button>
     <div id="loginMsg" class="muted" style="color:#ef4444;margin-top:10px;"></div>
+    <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+      <a href="PixelDeck-Android.apk" download class="btn full" style="text-decoration:none;text-align:center;display:block;padding:10px;font-size:13px;">📱 Скачать приложение для Android (v3.5.2)</a>
+    </div>
   </div>
 </div>
 
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">PixelDeck Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">3.4.0</span></div>
+    <div class="brand">PixelDeck Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">3.5.2</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -954,9 +962,9 @@
   }
 
   document.getElementById('btnLogin').onclick = () => {
-    const u = document.getElementById('inUser').value;
-    const p = document.getElementById('inPass').value;
-    if (!u || !p) { document.getElementById('loginMsg').textContent = 'Введи логин и пароль'; return; }
+    const u = document.getElementById('inUser').value.trim().toLowerCase();
+    const p = document.getElementById('inPass').value.trim();
+    if (u.length < 2 || p.length < 4) { document.getElementById('loginMsg').textContent = 'Логин от 2 символов, пароль от 4 символов'; return; }
     connectCloud(u, p);
   };
   document.getElementById('btnLogout').onclick = () => {
@@ -1853,6 +1861,12 @@
       const qid = usp.get('id').trim().toUpperCase();
       upsertWebDevice({ id: qid, name: 'Экран ' + qid.slice(-4), online: false });
       activeDevId = qid;
+      const qb = document.getElementById('qrWelcomeBox');
+      const qt = document.getElementById('qrWelcomeTitle');
+      if (qb && qt) {
+        qt.textContent = `✨ Экран ${qid} готов к привязке!`;
+        qb.classList.remove('hidden');
+      }
     }
     if (usp.get('u') && usp.get('p')) {
       document.getElementById('inUser').value = usp.get('u');
