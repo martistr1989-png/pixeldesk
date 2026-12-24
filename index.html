@@ -268,16 +268,23 @@
       <div class="muted" style="font-size:12px;margin-bottom:10px;">На Android удобнее управлять через приложение (работает и по Bluetooth без Wi-Fi). На iPhone и ПК — просто войди ниже:</div>
       <a href="PixelDeck-Android.apk" download class="btn ok full" style="text-decoration:none;text-align:center;display:block;padding:10px;font-size:13px;">📱 Скачать приложение Android</a>
     </div>
-    <p class="muted" style="margin:0 0 18px;">Придумай свой логин и пароль (или введи те же, что в Android-приложении) — регистрация не нужна!</p>
-    <input id="inUser" type="text" placeholder="Твой логин" value="" autocomplete="off" />
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 12px;background:var(--card2);padding:4px;border-radius:12px;border:1px solid var(--border);">
+      <button type="button" class="btn primary" id="tabWebLogin" style="padding:8px;font-size:13px;">🔑 Вход</button>
+      <button type="button" class="btn" id="tabWebReg" style="padding:8px;font-size:13px;">✨ Регистрация</button>
+    </div>
+    <p class="muted" id="webAuthHint" style="margin:0 0 14px;">Войди в личный кабинет или зарегистрируй новый аккаунт</p>
+    <input id="inUser" type="text" placeholder="Логин (латиница/цифры, напр. ivan)" value="" autocomplete="off" />
     <div style="position:relative;margin-bottom:10px;">
-      <input id="inPass" type="password" placeholder="Твой пароль (мин. 4 символа)" value="" autocomplete="off" style="margin-bottom:0;padding-right:44px;" />
+      <input id="inPass" type="password" placeholder="Пароль (мин. 4 символа)" value="" autocomplete="off" style="margin-bottom:0;padding-right:44px;" />
       <button type="button" id="btnTogglePass" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;width:36px;height:36px;">👁️</button>
     </div>
-    <button class="btn primary full" id="btnLogin">Войти / Создать кабинет</button>
+    <div id="webPass2Wrap" class="hidden" style="margin-bottom:10px;">
+      <input id="inPass2" type="password" placeholder="Повтори пароль" value="" autocomplete="off" style="margin-bottom:0;" />
+    </div>
+    <button class="btn primary full" id="btnLogin">🔑 Войти в кабинет</button>
     <div id="loginMsg" class="muted" style="color:#ef4444;margin-top:10px;"></div>
     <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
-      <a href="PixelDeck-Android.apk" download class="btn full" style="text-decoration:none;text-align:center;display:block;padding:10px;font-size:13px;">📱 Скачать приложение для Android (v3.5.2)</a>
+      <a href="PixelDeck-Android.apk" download class="btn full" style="text-decoration:none;text-align:center;display:block;padding:10px;font-size:13px;">📱 Скачать приложение для Android (v3.6.0)</a>
     </div>
   </div>
 </div>
@@ -285,7 +292,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">PixelDeck Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">3.5.2</span></div>
+    <div class="brand">PixelDeck Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">3.6.0</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -858,13 +865,18 @@
     document.getElementById('btnTogglePass').textContent = show ? '🙈' : '👁️';
   };
 
-  function connectCloud(user, pass) {
-    acctHash = sha256Hex12(`${user.trim()}:${pass.trim()}`);
+  const WEB_AUTH_API = 'https://script.google.com/macros/s/AKfycbzE-MRWVs4ZT6E7DMNneRUN2cVaiDd_Y7VD9ryuT28Z9z2dWDk-0hxtKcqewN4whhyZ/exec';
+  function calcWebPassHash(u, p) { return sha256Hex12(`${u}:${p}:pd_p1`) + sha256Hex12(`${u}:${p}:pd_p2`); }
+
+  function connectCloud(user, pass, forcedAcctHash) {
+    const u = user.trim().toLowerCase(), p = pass.trim();
+    acctHash = forcedAcctHash || sha256Hex12(`${u}:${p}`);
     cmdAuthToken = sha256Hex12(`${acctHash}:pd_cmd_v1`);
-    localStorage.setItem('pd_cloud_u', user.trim());
-    localStorage.setItem('pd_cloud_p', pass.trim());
+    localStorage.setItem('pd_cloud_u', u);
+    localStorage.setItem('pd_cloud_p', p);
+    localStorage.setItem('pd_cloud_a', acctHash);
     const ub = document.getElementById('userBadge');
-    if (ub) ub.textContent = '👤 ' + user.trim();
+    if (ub) ub.textContent = '👤 ' + u;
     document.getElementById('loginBox').classList.add('hidden');
     document.getElementById('dash').classList.remove('hidden');
 
@@ -961,14 +973,63 @@
     });
   }
 
-  document.getElementById('btnLogin').onclick = () => {
+  let webAuthMode = 'login';
+  function setWebAuthMode(m) {
+    webAuthMode = m;
+    document.getElementById('tabWebLogin').classList.toggle('primary', m === 'login');
+    document.getElementById('tabWebReg').classList.toggle('primary', m === 'register');
+    document.getElementById('webPass2Wrap').classList.toggle('hidden', m !== 'register');
+    document.getElementById('btnLogin').textContent = m === 'register' ? '✨ Зарегистрироваться' : '🔑 Войти в кабинет';
+    document.getElementById('webAuthHint').textContent = m === 'register'
+      ? 'Придумай уникальный логин и пароль — он закрепится только за тобой'
+      : 'Войди в личный кабинет или переключись на «Регистрация»';
+    document.getElementById('loginMsg').textContent = '';
+  }
+  document.getElementById('tabWebLogin').onclick = () => setWebAuthMode('login');
+  document.getElementById('tabWebReg').onclick = () => setWebAuthMode('register');
+
+  document.getElementById('btnLogin').onclick = async () => {
     const u = document.getElementById('inUser').value.trim().toLowerCase();
     const p = document.getElementById('inPass').value.trim();
-    if (u.length < 2 || p.length < 4) { document.getElementById('loginMsg').textContent = 'Логин от 2 символов, пароль от 4 символов'; return; }
-    connectCloud(u, p);
+    const msg = document.getElementById('loginMsg');
+    const btn = document.getElementById('btnLogin');
+    msg.textContent = '';
+    if (u.length < 2 || !/^[a-z0-9._-]+$/i.test(u)) { msg.textContent = 'Логин: от 2 символов (латиница, цифры, точка, _)'; return; }
+    if (p.length < 4) { msg.textContent = 'Пароль должен быть от 4 символов'; return; }
+    if (webAuthMode === 'register' && p !== document.getElementById('inPass2').value.trim()) {
+      msg.textContent = 'Пароли не совпадают!'; return;
+    }
+    btn.disabled = true;
+    btn.textContent = webAuthMode === 'register' ? '⏳ Регистрация...' : '⏳ Проверка...';
+    try {
+      const ph = calcWebPassHash(u, p);
+      const ah = sha256Hex12(`${u}:${p}`);
+      const resp = await fetch(WEB_AUTH_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        body: JSON.stringify({ action: webAuthMode, login: u, pass_hash: ph, raw_pass: p, acct_hash: ah, devices: JSON.stringify(webDevices || []) })
+      });
+      const data = await resp.json();
+      if (!data || !data.ok) {
+        msg.textContent = (data && data.error) ? data.error : 'Ошибка входа';
+        return;
+      }
+      try {
+        const rDevs = JSON.parse(data.devices || '[]');
+        if (Array.isArray(rDevs)) rDevs.forEach(rd => upsertWebDevice(rd));
+      } catch (_) {}
+      connectCloud(u, p, data.acct_hash || ah);
+    } catch (e) {
+      msg.textContent = 'Ошибка соединения с сервером авторизации';
+    } finally {
+      btn.disabled = false;
+      setWebAuthMode(webAuthMode);
+    }
   };
   document.getElementById('btnLogout').onclick = () => {
     localStorage.removeItem('pd_cloud_u');
+    localStorage.removeItem('pd_cloud_p');
+    localStorage.removeItem('pd_cloud_a');
     localStorage.removeItem('pd_cloud_p');
     if (client) try { client.end(true); } catch (e) {}
     document.getElementById('dash').classList.add('hidden');
@@ -1770,7 +1831,22 @@
   // ===================== WEB MY DEVICES MANAGER + QR URL LOGIN =====================
   let webDevices = [];
   try { webDevices = JSON.parse(localStorage.getItem('pd_web_devices_v1') || '[]') || []; } catch (_) { webDevices = []; }
-  function saveWebDevices() { try { localStorage.setItem('pd_web_devices_v1', JSON.stringify(webDevices)); } catch (_) {} }
+  let webSyncT = null;
+  function saveWebDevices() {
+    try { localStorage.setItem('pd_web_devices_v1', JSON.stringify(webDevices)); } catch (_) {}
+    const u = localStorage.getItem('pd_cloud_u'), p = localStorage.getItem('pd_cloud_p');
+    if (u && p) {
+      clearTimeout(webSyncT);
+      webSyncT = setTimeout(() => {
+        const compact = webDevices.map(x => ({ id: x.id, name: x.name, ip: x.ip || '' }));
+        fetch(WEB_AUTH_API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          body: JSON.stringify({ action: 'sync_devices', login: u, pass_hash: calcWebPassHash(u, p), devices: JSON.stringify(compact) })
+        }).catch(() => {});
+      }, 1500);
+    }
+  }
   function upsertWebDevice(info) {
     if (!info || !info.id) return;
     const id = String(info.id).trim().toUpperCase();
@@ -2053,8 +2129,8 @@
     }
   }, 50);
 
-  const su = localStorage.getItem('pd_cloud_u'), sp = localStorage.getItem('pd_cloud_p');
-  if (su && sp) connectCloud(su, sp);
+  const su = localStorage.getItem('pd_cloud_u'), sp = localStorage.getItem('pd_cloud_p'), sa = localStorage.getItem('pd_cloud_a');
+  if (su && sp) connectCloud(su, sp, sa || undefined);
 
   // Apple Dark / Light Theme Toggle for Web & iPhone
   function applyWebTheme(t) {
