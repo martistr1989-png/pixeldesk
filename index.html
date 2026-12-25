@@ -292,7 +292,7 @@
 <!-- MAIN WIDE DASHBOARD -->
 <div id="dash" class="app-shell hidden">
   <div class="topbar">
-    <div class="brand">PixelDeck Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">3.6.0</span></div>
+    <div class="brand">PixelDeck Studio <span style="font-size:12px;color:var(--accent);font-weight:600;">3.6.1</span></div>
     <div class="status-group">
       <span class="pill"><span class="dot" id="cloudDot"></span><span id="cloudTxt">Подключение...</span></span>
       <span class="pill"><span class="dot off" id="devDot"></span><span id="devName">Поиск экрана...</span></span>
@@ -471,12 +471,12 @@
             <span id="webSdFreeLbl">Свободно: —</span>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-            <button class="btn primary" id="btnWebRestorePack">☁️ Восстановить 100 базовых анимаций на флешку</button>
+            <button class="btn primary" id="btnWebRestorePack">☁️ Восстановить 50 лучших анимаций на флешку</button>
             <button class="btn" id="btnWebSdRefresh">🔄 Обновить</button>
             <button class="btn" id="btnWebSdAll">📂 Все файлы</button>
             <button class="btn err" id="btnWebSdClear">🧹 Очистить SD</button>
           </div>
-          <div class="muted" id="webSdHint">Если вставил новую чистую флешку — нажми «☁️ Восстановить 100 базовых анимаций», и они сами загрузятся с сервера на карту!</div>
+          <div class="muted" id="webSdHint">Если вставил новую чистую флешку — нажми «☁️ Восстановить 50 лучших анимаций», и они сами загрузятся с сервера на карту!</div>
         </div>
 
         <!-- MAIN VISUAL GALLERY GRID -->
@@ -1120,11 +1120,11 @@
   };
   document.getElementById('btnWebRestorePack').onclick = async () => {
     const hint = document.getElementById('webSdHint');
-    if (!confirm('Загрузить 100 стандартных 30 FPS анимаций с сервера на флешку экрана?')) return;
-    hint.textContent = '⏳ Скачиваю базовый пакет (5.3 МБ)...';
+    if (!confirm('Загрузить 50 отборных анимаций с сервера на флешку экрана?')) return;
+    hint.textContent = '⏳ Скачиваю базовый пакет (4.6 МБ)...';
     try {
-      const r = await fetch('./pack100.bin');
-      if (!r.ok) throw new Error('Файл pack100.bin не найден на сервере');
+      const r = await fetch('./pack50.bin');
+      if (!r.ok) throw new Error('Файл pack50.bin не найден на сервере');
       const ab = await r.arrayBuffer();
       const dv = new DataView(ab);
       const idxLen = dv.getUint32(0, true);
@@ -1145,7 +1145,7 @@
       hint.textContent = `✅ Восстановлено ${okCnt} / ${items.length} базовых анимаций на флешку!`;
       loadWebSd(false);
     } catch (e) {
-      hint.textContent = '⚠️ Браузер блокирует запись с HTTPS на локальный IP — нажми «☁️ Восстановить 100 базовых» в Android-приложении!';
+      hint.textContent = '⚠️ Браузер блокирует запись с HTTPS на локальный IP — нажми «☁️ Восстановить 50 лучших» в Android-приложении!';
     }
   };
 
@@ -1177,7 +1177,7 @@
     if (!clips.length) {
       list.innerHTML = webSdFilter === 'mine'
         ? '<div class="muted" style="grid-column:1/-1;padding:20px;text-align:center;">Твоих файлов пока нет — нажми <b>«➕ Добавить фото / видео»</b> сверху!</div>'
-        : '<div class="muted" style="grid-column:1/-1;padding:20px;text-align:center;">Базовых анимаций пока нет — открой <b>«💾 Память SD»</b> и нажми <b>«☁️ Восстановить 100 базовых»</b>.</div>';
+        : '<div class="muted" style="grid-column:1/-1;padding:20px;text-align:center;">Базовых анимаций пока нет — открой <b>«💾 Память SD»</b> и нажми <b>«☁️ Восстановить 50 лучших»</b>.</div>';
     }
     const stdMap = window.SD_STD_THUMBS || {};
     const metaMap = window.SD_STD_META || {};
