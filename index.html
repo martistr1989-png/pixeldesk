@@ -98,7 +98,7 @@
   .btn.full { width: 100%; }
 
   /* App shell */
-  #app { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 96px; }
+  #app { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 120px; }
   .topbar {
     position: sticky; top: 0; z-index: 25; background: var(--glass);
     backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
@@ -353,7 +353,7 @@
 <!-- MAIN APP -->
 <div id="app" class="hidden">
   <div class="topbar">
-    <div class="brand">PixelDeck <span style="font-size:11px;color:var(--accent);font-weight:600;">3.8.8</span></div>
+    <div class="brand">PixelDeck <span style="font-size:11px;color:var(--accent);font-weight:600;">3.8.9</span></div>
     <div class="top-right">
       <div class="status-pill" id="btnCheckWled" style="cursor:pointer;max-width:215px;">
         <div class="dot" id="wledDot"></div>
@@ -2320,6 +2320,22 @@
       }
     }
   }
+  function pushPersistentFrame(rgb) {
+    if (!rgb || !rgb.length) return;
+    const b64 = rgbToB64(rgb);
+    if (localOnline && eng.wledIp) {
+      if (Bridge && typeof Bridge.postFrameBase64 === 'function') {
+        Bridge.postFrameBase64(eng.wledIp, b64);
+      } else {
+        fetch('http://' + eng.wledIp + '/frame?b64=1', { method: 'POST', body: b64 }).catch(() => {});
+      }
+    }
+    if (bleRemoteConnected && Bridge && typeof Bridge.bleSendFrame === 'function') {
+      Bridge.bleSendFrame(b64);
+    } else if (!localOnline && cloudOnline) {
+      sendCloud({ frame: b64 });
+    }
+  }
   function pushCanvasLiveToScreen(force) {
     eng.mode = 'canvas';
     eng.powered = true;
@@ -2330,11 +2346,13 @@
     const now = performance.now();
     if (!force && now - lastDrawPushMs < 60) return;
     lastDrawPushMs = now;
-    // Instant local Wi-Fi (UDP DDP) + Bluetooth/Cloud fallback!
+    // Instant local Wi-Fi (UDP DDP) while finger moves + persistent /frame?b64=1 on release/fill/undo/clear!
     if (localOnline && Bridge && typeof Bridge.sendFrame === 'function') {
       Bridge.sendFrame(eng.encodeDdpBase64(), eng.wledIp, eng.ddpPort);
     }
-    if (bleRemoteConnected || (!localOnline && cloudOnline)) {
+    if (force) {
+      pushPersistentFrame(eng.canvasBuf);
+    } else if (bleRemoteConnected || (!localOnline && cloudOnline)) {
       sendCloud({ frame: rgbToB64(eng.canvasBuf) });
     }
   }
@@ -2393,26 +2411,39 @@
   };
   const btnSaveDrawSdEl = document.getElementById('btnSaveDrawSd');
   if (btnSaveDrawSdEl) {
-    btnSaveDrawSdEl.onclick = () => {
+    btnSaveDrawSdEl.onclick = async () => {
       const stEl = document.getElementById('drawSaveStatus');
-      if (!localOnline || !Bridge || typeof Bridge.sdUploadBase64 !== 'function') {
-        if (stEl) stEl.textContent = '⚠️ Для сохранения на флешку подключись дома по Wi-Fi';
+      if (!localOnline) {
+        if (stEl) stEl.textContent = '⚠️ Для сохранения на флешку подключись к экрану по Wi-Fi';
         return;
       }
       const fname = 'art_' + Math.floor(Date.now() / 1000).toString().slice(-6) + '.pdv';
       const out = new Uint8Array(8 + eng.canvasBuf.length);
       out[0]=80; out[1]=68; out[2]=86; out[3]=49; out[4]=16; out[5]=16; out[6]=1; out[7]=0;
       out.set(eng.canvasBuf, 8);
-      let bin = ''; for (let i = 0; i < out.length; i++) bin += String.fromCharCode(out[i]);
       if (stEl) stEl.textContent = '⏳ Сохраняю ' + fname + ' на флешку...';
-      window.__onDrawSaved = (resStr) => {
+      if (Bridge && typeof Bridge.sdUploadBase64 === 'function') {
+        let bin = ''; for (let i = 0; i < out.length; i++) bin += String.fromCharCode(out[i]);
+        window.__onDrawSaved = (resStr) => {
+          try {
+            const r = JSON.parse(resStr);
+            if (stEl) stEl.textContent = r.ok ? '✅ Сохранено в «Мои файлы»: ' + fname : '❌ Ошибка: ' + (r.error || 'SD');
+            if (r.ok) { loadSdList(false); vib(30); }
+          } catch (_) {}
+        };
+        Bridge.sdUploadBase64(eng.wledIp, fname, btoa(bin), '__onDrawSaved');
+      } else {
         try {
-          const r = JSON.parse(resStr);
-          if (stEl) stEl.textContent = r.ok ? '✅ Сохранено в «Мои файлы»: ' + fname : '❌ Ошибка: ' + (r.error || 'SD');
-          if (r.ok) { loadSdList(false); vib(30); }
-        } catch (_) {}
-      };
-      Bridge.sdUploadBase64(eng.wledIp, fname, btoa(bin), '__onDrawSaved');
+          const fd = new FormData();
+          fd.append('file', new Blob([out], { type: 'application/octet-stream' }), fname);
+          const resp = await fetch('http://' + eng.wledIp + '/sd/upload?name=' + encodeURIComponent(fname), { method: 'POST', body: fd });
+          const r = await resp.json();
+          if (stEl) stEl.textContent = r.ok ? '✅ Сохранено в «Мои файлы»: ' + fname : '❌ Ошибка сохранения';
+          if (r.ok) loadSdList(false);
+        } catch (err) {
+          if (stEl) stEl.textContent = '❌ Ошибка сети при сохранении';
+        }
+      }
     };
   }
 
@@ -2786,10 +2817,15 @@
         eng.frame.set(rgb);
         drawPreview(rgb);
         drawMediaBigPreview(rgb);
-        // Immediate push across whichever transport is active (Wi-Fi DDP, Bluetooth BLE, or Cloud MQTT)!
+        // Immediate push across whichever transport is active + persistent /frame?b64=1 for static photos!
         if (localOnline && Bridge && isOwner) Bridge.sendFrame(eng.encodeDdpBase64(), eng.wledIp, eng.ddpPort);
-        else if (bleRemoteConnected && Bridge && typeof Bridge.bleSendFrame === 'function') Bridge.bleSendFrame(rgbToB64(rgb));
-        else if (cloudOnline) sendCloud({ frame: rgbToB64(rgb) });
+        if (loadedMediaType === 'image') {
+          pushPersistentFrame(rgb);
+        } else if (bleRemoteConnected && Bridge && typeof Bridge.bleSendFrame === 'function') {
+          Bridge.bleSendFrame(rgbToB64(rgb));
+        } else if (cloudOnline) {
+          sendCloud({ frame: rgbToB64(rgb) });
+        }
       }
     }
     const badge = document.getElementById('nowPlayingPill');
@@ -2822,7 +2858,7 @@
   const slMediaContrastEl = document.getElementById('slMediaContrast');
   if (slMediaContrastEl) {
     slMediaContrastEl.oninput = (e) => {
-      mediaContrast = (parseInt(e.target.value, 10) || 150) / 100;
+      mediaContrast = (parseInt(e.target.value, 10) || 125) / 100;
       const v = document.getElementById('valMediaContrast');
       if (v) v.textContent = mediaContrast.toFixed(1) + 'x';
       rebuildLoadedMedia(true);
@@ -2831,7 +2867,7 @@
   const slMediaSatEl = document.getElementById('slMediaSat');
   if (slMediaSatEl) {
     slMediaSatEl.oninput = (e) => {
-      mediaSat = (parseInt(e.target.value, 10) || 140) / 100;
+      mediaSat = (parseInt(e.target.value, 10) || 125) / 100;
       const v = document.getElementById('valMediaSat');
       if (v) v.textContent = mediaSat.toFixed(1) + 'x';
       rebuildLoadedMedia(true);
@@ -2850,8 +2886,13 @@
   if (btnMediaResetEl) {
     btnMediaResetEl.onclick = () => {
       mediaZoom = 1.0; mediaPanX = 0; mediaPanY = 0; mediaRot = 0;
+      mediaContrast = 1.25; mediaSat = 1.25;
       if (slMediaZoomEl) slMediaZoomEl.value = '100';
+      if (slMediaContrastEl) slMediaContrastEl.value = '125';
+      if (slMediaSatEl) slMediaSatEl.value = '125';
       const v = document.getElementById('valMediaZoom'); if (v) v.textContent = '1.0x';
+      const vc = document.getElementById('valMediaContrast'); if (vc) vc.textContent = '1.3x';
+      const vs = document.getElementById('valMediaSat'); if (vs) vs.textContent = '1.3x';
       if (btnMediaRotEl) btnMediaRotEl.textContent = '🔄 Поворот: 0°';
       rebuildLoadedMedia(true);
       vib(10);
@@ -3250,7 +3291,7 @@
       }
     };
   }
-  appLog('APP', 'Start PixelDeck v3.8.8');
+  appLog('APP', 'Start PixelDeck v3.8.9');
   // Auto-update ESP32 IP via Android NsdManager (mDNS) whenever router reassigns IP!
   window.__onMdnsFound = (ip, name) => {
     if (!ip) return;
@@ -3678,7 +3719,7 @@
   // ===================== CLOUD OTA & IN-APP APK SELF-UPDATER =====================
   let remoteVerInfo = null;
   let apkUpdatingNow = false;
-  const APP_CUR_VER = '3.8.8';
+  const APP_CUR_VER = '3.8.9';
 
   function isNewerVer(remoteV, localV) {
     const a = String(remoteV || '0').split('.').map(x => parseInt(x, 10) || 0);
@@ -3835,7 +3876,7 @@
       clearTimeout(tm);
       if (r.ok) espLog = await r.text();
     } catch (e) { espLog = '(ошибка /log: ' + (e.message || e) + ')'; }
-    return `=== PixelDeck Android v3.8.8 ===\nIP=${eng.wledIp} | local=${localOnline} | cloud=${cloudOnline} | ble=${bleRemoteConnected} | active=${activeSdClipName}\n\n--- APP LOG (${appLogs.length}) ---\n` +
+    return `=== PixelDeck Android v3.8.9 ===\nIP=${eng.wledIp} | local=${localOnline} | cloud=${cloudOnline} | ble=${bleRemoteConnected} | active=${activeSdClipName}\n\n--- APP LOG (${appLogs.length}) ---\n` +
       appLogs.join('\n') + `\n\n--- ESP32 LOG ---\n` + espLog;
   }
 
