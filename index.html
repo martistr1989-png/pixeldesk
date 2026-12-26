@@ -889,7 +889,7 @@
 
     client.on('connect', () => {
       document.getElementById('cloudDot').className = 'dot on';
-      document.getElementById('cloudTxt').textContent = 'Облако OK';
+      document.getElementById('cloudTxt').textContent = 'Связь ОК';
       client.subscribe(`pixeldeck/v1/${acctHash}/+/state`);
       client.subscribe(`pixeldeck/v1/${acctHash}/+/sdlist`);
       client.subscribe(`pixeldeck/v1/${acctHash}/control`);
@@ -935,7 +935,7 @@
           if (activeDevId === 'all' || !activeDevId) activeDevId = st.device_id;
         }
         document.getElementById('devDot').className = 'dot ' + (st.online ? 'on' : 'off');
-        document.getElementById('devName').textContent = st.online ? `${st.device_id} • Онлайн` : `${st.device_id || 'Экран'} • Оффлайн`;
+        document.getElementById('devName').textContent = st.online ? `${st.device_id} • Подключён` : `${st.device_id || 'Экран'} • Не в сети`;
         if (st.online) {
           if (st.ip) lastDevIp = st.ip;
           if (typeof st.sd_ok === 'boolean') {
