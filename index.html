@@ -353,7 +353,7 @@
 <!-- MAIN APP -->
 <div id="app" class="hidden">
   <div class="topbar">
-    <div class="brand">PixelDeck <span style="font-size:11px;color:var(--accent);font-weight:600;">3.9.1</span></div>
+    <div class="brand">PixelDeck <span style="font-size:11px;color:var(--accent);font-weight:600;">3.9.2</span></div>
     <div class="top-right">
       <div class="status-pill" id="btnCheckWled" style="cursor:pointer;max-width:215px;">
         <div class="dot" id="wledDot"></div>
@@ -488,7 +488,7 @@
   <div class="content">
     <!-- SUB-SWITCHERS FOR CLEAN 5-TAB UX -->
     <div class="sub-switch" id="subPresets">
-      <button class="active" data-sub="sd-std">Сцены (100)</button>
+      <button class="active" data-sub="sd-std">Сцены (200)</button>
       <button data-sub="sd-mine">Мои файлы</button>
     </div>
     <div class="sub-switch hidden" id="subCustom">
@@ -3291,7 +3291,7 @@
       }
     };
   }
-  appLog('APP', 'Start PixelDeck v3.9.1');
+  appLog('APP', 'Start PixelDeck v3.9.2');
   // Auto-update ESP32 IP via Android NsdManager (mDNS) whenever router reassigns IP!
   window.__onMdnsFound = (ip, name) => {
     if (!ip) return;
@@ -3719,7 +3719,7 @@
   // ===================== CLOUD OTA & IN-APP APK SELF-UPDATER =====================
   let remoteVerInfo = null;
   let apkUpdatingNow = false;
-  const APP_CUR_VER = '3.9.1';
+  const APP_CUR_VER = '3.9.2';
 
   function isNewerVer(remoteV, localV) {
     const a = String(remoteV || '0').split('.').map(x => parseInt(x, 10) || 0);
@@ -3884,7 +3884,7 @@
       clearTimeout(tm);
       if (r.ok) espLog = await r.text();
     } catch (e) { espLog = '(ошибка /log: ' + (e.message || e) + ')'; }
-    return `=== PixelDeck Android v3.9.1 ===\nIP=${eng.wledIp} | local=${localOnline} | cloud=${cloudOnline} | ble=${bleRemoteConnected} | active=${activeSdClipName}\n\n--- APP LOG (${appLogs.length}) ---\n` +
+    return `=== PixelDeck Android v3.9.2 ===\nIP=${eng.wledIp} | local=${localOnline} | cloud=${cloudOnline} | ble=${bleRemoteConnected} | active=${activeSdClipName}\n\n--- APP LOG (${appLogs.length}) ---\n` +
       appLogs.join('\n') + `\n\n--- ESP32 LOG ---\n` + espLog;
   }
 
@@ -4176,7 +4176,7 @@
             '<button class="btn sm primary" onclick="document.getElementById(\'btnSdRemount\').click()">🔄 Переподключить SD</button>' +
             '</div>';
         } else {
-          sum.textContent = '⚠️ Контакт MicroSD временно пропал (показан кэш 50 сцен)';
+          sum.textContent = '⚠️ Контакт MicroSD временно пропал (показан кэш 200 сцен)';
         }
         return;
       }
@@ -4239,7 +4239,7 @@
               thumbQueue.push({ name: c.name, ph });
             }
           }
-          // 14 flagship scenes run as 100% REAL-TIME PROCEDURAL non-repeating C++ engines on ESP32 v2.8.1+!
+          // 24 flagship scenes run as 100% REAL-TIME PROCEDURAL non-repeating C++ engines on ESP32 v2.9.1+!
           const LIVE_PROC_MAP = {
             '001_cozy_fireplace.pdv': 'fireplace',
             '002_campfire_sparks.pdv': 'fire',
@@ -4254,7 +4254,17 @@
             '040_black_hole.pdv': 'blackhole',
             '045_matrix_rain.pdv': 'matrix',
             '048_tetris_fall.pdv': 'auto_tetris',
-            '049_snake_demo.pdv': 'auto_snake'
+            '049_snake_demo.pdv': 'auto_snake',
+            '082_fireworks_night.pdv': 'fireworks',
+            '090_snowflake_crystal.pdv': 'snowflake',
+            '105_star_warp.pdv': 'starfield',
+            '118_cyber_radar.pdv': 'radar',
+            '124_plasma_orb.pdv': 'plasma',
+            '125_space_invader.pdv': 'auto_shooter',
+            '139_pong_battle.pdv': 'auto_pong',
+            '140_breakout_bricks.pdv': 'auto_breakout',
+            '181_rainbow_wave.pdv': 'rainbow',
+            '190_aurora_curtain.pdv': 'aurora'
           };
           const liveProcMode = LIVE_PROC_MAP[c.name] || '';
           if (active || liveProcMode) {
@@ -4433,7 +4443,7 @@
     if (restoringPack) return;
     const st = document.getElementById('restorePackStatus');
     const syncBtn = document.getElementById('btnSyncNewScenes');
-    if (!onlyMissing && !confirm('Запустить загрузку недостающих сцен из ТОП-50 напрямую на экран с pixeldesk.ru?')) return;
+    if (!onlyMissing && !confirm('Запустить загрузку недостающих сцен из каталога 200 анимаций напрямую на экран с pixeldesk.ru?')) return;
     restoringPack = true;
     const setMsg = (m) => { if (st) st.textContent = m; if (syncBtn && !syncBtn.classList.contains('hidden')) syncBtn.textContent = m; };
 
