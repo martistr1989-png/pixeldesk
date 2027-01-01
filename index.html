@@ -353,7 +353,7 @@
 <!-- MAIN APP -->
 <div id="app" class="hidden">
   <div class="topbar">
-    <div class="brand">PixelDeck <span style="font-size:11px;color:var(--accent);font-weight:600;">3.9.2</span></div>
+    <div class="brand">PixelDeck <span style="font-size:11px;color:var(--accent);font-weight:600;">3.9.3</span></div>
     <div class="top-right">
       <div class="status-pill" id="btnCheckWled" style="cursor:pointer;max-width:215px;">
         <div class="dot" id="wledDot"></div>
@@ -488,7 +488,7 @@
   <div class="content">
     <!-- SUB-SWITCHERS FOR CLEAN 5-TAB UX -->
     <div class="sub-switch" id="subPresets">
-      <button class="active" data-sub="sd-std">Сцены (200)</button>
+      <button class="active" data-sub="sd-std">Сцены</button>
       <button data-sub="sd-mine">Мои файлы</button>
     </div>
     <div class="sub-switch hidden" id="subCustom">
@@ -3291,7 +3291,7 @@
       }
     };
   }
-  appLog('APP', 'Start PixelDeck v3.9.2');
+  appLog('APP', 'Start PixelDeck v3.9.3');
   // Auto-update ESP32 IP via Android NsdManager (mDNS) whenever router reassigns IP!
   window.__onMdnsFound = (ip, name) => {
     if (!ip) return;
@@ -3719,7 +3719,7 @@
   // ===================== CLOUD OTA & IN-APP APK SELF-UPDATER =====================
   let remoteVerInfo = null;
   let apkUpdatingNow = false;
-  const APP_CUR_VER = '3.9.2';
+  const APP_CUR_VER = '3.9.3';
 
   function isNewerVer(remoteV, localV) {
     const a = String(remoteV || '0').split('.').map(x => parseInt(x, 10) || 0);
@@ -3884,7 +3884,7 @@
       clearTimeout(tm);
       if (r.ok) espLog = await r.text();
     } catch (e) { espLog = '(ошибка /log: ' + (e.message || e) + ')'; }
-    return `=== PixelDeck Android v3.9.2 ===\nIP=${eng.wledIp} | local=${localOnline} | cloud=${cloudOnline} | ble=${bleRemoteConnected} | active=${activeSdClipName}\n\n--- APP LOG (${appLogs.length}) ---\n` +
+    return `=== PixelDeck Android v3.9.3 ===\nIP=${eng.wledIp} | local=${localOnline} | cloud=${cloudOnline} | ble=${bleRemoteConnected} | active=${activeSdClipName}\n\n--- APP LOG (${appLogs.length}) ---\n` +
       appLogs.join('\n') + `\n\n--- ESP32 LOG ---\n` + espLog;
   }
 
@@ -4192,10 +4192,19 @@
       sum.innerHTML = `✅ Карта: <b>${(total/1024).toFixed(1)} ГБ</b> • Занято: <b>${used} МБ</b> (${pct}%)<br>📦 Встроенных: <b>${stdClips.length}</b> • ⭐ Моих: <b style="color:#4ade80">${userClips.length}</b>`;
       bar.style.width = pct + '%';
       const clips = sdFilter === 'mine' ? userClips : stdClips;
+      const catCount = Object.keys(window.SD_STD_THUMBS || {}).length;
+      const stdSubBtn = document.querySelector('#subPresets button[data-sub="sd-std"]');
+      if (stdSubBtn) stdSubBtn.textContent = stdClips.length > 0 ? `Сцены (${stdClips.length})` : 'Сцены';
       if (listTitle) {
-        listTitle.textContent = sdFilter === 'mine'
-          ? `⭐ Мои загруженные (${userClips.length})`
-          : `📦 Встроенные на флешке (${stdClips.length})`;
+        if (sdFilter === 'mine') {
+          listTitle.textContent = `⭐ Мои загруженные (${userClips.length})`;
+        } else if (catCount > stdClips.length && stdClips.length > 0) {
+          listTitle.textContent = localOnline
+            ? `📦 На флешке (${stdClips.length} из ${catCount})`
+            : `📦 На флешке (${stdClips.length}) • кэш`;
+        } else {
+          listTitle.textContent = `📦 На флешке (${stdClips.length})`;
+        }
       }
       // If exact same list/filter/mode is already rendered, ONLY update active highlight (0 flicker, 0 scroll jump!)
       const sig = sdFilter + '|' + (sdSelectMode ? '1' : '0') + '|' + clips.map(c => c.name).sort().join(',');
@@ -4209,7 +4218,7 @@
       if (!clips.length) {
         list.innerHTML = sdFilter === 'mine'
           ? '<div class="muted" style="grid-column:1/-1;padding:16px 6px;text-align:center;">Пока нет твоих файлов.<br>Нажми зелёную кнопку <b>«➕ Загрузить»</b> выше!</div>'
-          : '<div class="muted" style="grid-column:1/-1;padding:14px 6px;text-align:center;">На флешке пока нет базовых анимаций.<br>Нажми <b>«💾 Память SD» → «☁️ Восстановить 100 базовых»</b>!</div>';
+          : '<div class="muted" style="grid-column:1/-1;padding:14px 6px;text-align:center;">На флешке пока нет базовых анимаций.<br>Нажми <b>«💾 Память SD» → «☁️ Восстановить 200 базовых»</b>!</div>';
       } else {
         const stdMap = window.SD_STD_THUMBS || {};
         const metaMap = window.SD_STD_META || {};
@@ -4431,9 +4440,7 @@
         window.SD_STD_META = Object.assign({}, window.SD_STD_META || {}, sandbox.SD_STD_META);
         try { localStorage.setItem('pd_remote_meta_v1', JSON.stringify(sandbox.SD_STD_META)); } catch (_) {}
       }
-      const totalCat = Object.keys(window.SD_STD_THUMBS || {}).length;
-      const subBtn = document.querySelector('#subPresets button[data-sub="sd-std"]');
-      if (subBtn && totalCat > 0) subBtn.textContent = `Сцены (${totalCat})`;
+      // Keep tab button matched to ACTUAL clips on the SD card (never mismatch catalog vs SD!)
       checkMissingServerScenes();
     } catch (_) {}
   }
