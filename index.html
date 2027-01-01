@@ -355,7 +355,7 @@
 <!-- MAIN APP -->
 <div id="app" class="hidden">
   <div class="topbar">
-    <div class="brand">PixelDeck <span style="font-size:11px;color:var(--accent);font-weight:600;">3.9.6</span></div>
+    <div class="brand">PixelDeck <span style="font-size:11px;color:var(--accent);font-weight:600;">3.9.7</span></div>
     <div class="top-right">
       <div class="status-pill" id="btnCheckWled" style="cursor:pointer;max-width:215px;">
         <div class="dot" id="wledDot"></div>
@@ -3312,7 +3312,7 @@
       }
     };
   }
-  appLog('APP', 'Start PixelDeck v3.9.6');
+  appLog('APP', 'Start PixelDeck v3.9.7');
   // Auto-update ESP32 IP via Android NsdManager (mDNS) whenever router reassigns IP!
   window.__onMdnsFound = (ip, name) => {
     if (!ip) return;
@@ -3740,7 +3740,7 @@
   // ===================== CLOUD OTA & IN-APP APK SELF-UPDATER =====================
   let remoteVerInfo = null;
   let apkUpdatingNow = false;
-  const APP_CUR_VER = '3.9.6';
+  const APP_CUR_VER = '3.9.7';
 
   function isNewerVer(remoteV, localV) {
     const a = String(remoteV || '0').split('.').map(x => parseInt(x, 10) || 0);
@@ -3905,7 +3905,7 @@
       clearTimeout(tm);
       if (r.ok) espLog = await r.text();
     } catch (e) { espLog = '(ошибка /log: ' + (e.message || e) + ')'; }
-    return `=== PixelDeck Android v3.9.6 ===\nIP=${eng.wledIp} | local=${localOnline} | cloud=${cloudOnline} | ble=${bleRemoteConnected} | active=${activeSdClipName}\n\n--- APP LOG (${appLogs.length}) ---\n` +
+    return `=== PixelDeck Android v3.9.7 ===\nIP=${eng.wledIp} | local=${localOnline} | cloud=${cloudOnline} | ble=${bleRemoteConnected} | active=${activeSdClipName}\n\n--- APP LOG (${appLogs.length}) ---\n` +
       appLogs.join('\n') + `\n\n--- ESP32 LOG ---\n` + espLog;
   }
 
@@ -4449,12 +4449,26 @@
     } catch (e) {}
   };
   // Lightweight callbacks — NEVER trigger a 3.4s /sd/list rescan just for switching clips!
+  let sdPlayRetryFor = '';
   window.__onSdPlayAck = (resStr) => {
     try {
       const r = JSON.parse(resStr);
       if (!r.ok && activeSdClipName) {
-        // Fallback to cloud MQTT if local HTTP failed
-        sendCloud({ mode: 'sd', clip: activeSdClipName });
+        // Retry ONCE over local Wi-Fi (250ms) before falling back to MQTT — prevents out-of-order delayed MQTT overrides!
+        const want = activeSdClipName;
+        if (localOnline && sdPlayRetryFor !== want) {
+          sdPlayRetryFor = want;
+          setTimeout(() => {
+            if (activeSdClipName === want && localOnline) {
+              sdApi('GET', '/sd/play?name=' + encodeURIComponent(want), '__onSdPlayAck');
+            }
+          }, 250);
+        } else {
+          sdPlayRetryFor = '';
+          sendCloud({ mode: 'sd', clip: want });
+        }
+      } else {
+        sdPlayRetryFor = '';
       }
     } catch (_) {}
   };
