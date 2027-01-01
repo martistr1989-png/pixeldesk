@@ -164,9 +164,10 @@
   .muted { color: var(--muted); font-size: 12px; line-height: 1.45; }
 
   /* Category chips + anim grid */
-  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; max-width: 100%; padding-bottom: 6px; margin-bottom: 8px; }
+  .chips::-webkit-scrollbar { display: none; }
   .chip {
-    white-space: nowrap; padding: 7px 13px; border-radius: 999px; background: var(--card);
+    flex: 0 0 auto; white-space: nowrap; padding: 7px 13px; border-radius: 999px; background: var(--card);
     border: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer;
   }
   .chip.active { background: var(--accent); color: #fff; border-color: transparent; }
@@ -354,7 +355,7 @@
 <!-- MAIN APP -->
 <div id="app" class="hidden">
   <div class="topbar">
-    <div class="brand">PixelDeck <span style="font-size:11px;color:var(--accent);font-weight:600;">3.9.5</span></div>
+    <div class="brand">PixelDeck <span style="font-size:11px;color:var(--accent);font-weight:600;">3.9.6</span></div>
     <div class="top-right">
       <div class="status-pill" id="btnCheckWled" style="cursor:pointer;max-width:215px;">
         <div class="dot" id="wledDot"></div>
@@ -579,9 +580,10 @@
 
       <!-- MAIN VISUAL PREVIEW GRID (FIRST THING USER SEES!) -->
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-        <div class="muted" id="sdListTitle" style="font-size:11px;">📦 Встроенные пресеты (50)</div>
+        <div class="muted" id="sdListTitle" style="font-size:11px;">📦 Встроенные пресеты (200)</div>
         <button class="btn sm" id="btnToggleSdInfo" style="padding:4px 8px;font-size:10px;">💾 Память SD</button>
       </div>
+      <div class="chips" id="sdCatChips" style="margin-bottom:8px;"></div>
       <div id="sdClipsList" class="sd-grid" style="margin-bottom:12px;"></div>
 
       <!-- Collapsible SD Maintenance Card (tucked cleanly away until tapped!) -->
@@ -591,8 +593,8 @@
         <div style="width:100%;height:8px;background:#0b1120;border-radius:999px;overflow:hidden;border:1px solid var(--border);margin-bottom:10px;">
           <div id="sdBar" style="height:100%;width:0%;background:linear-gradient(90deg,#38bdf8,#6366f1);transition:width 0.3s;"></div>
         </div>
-        <button class="btn primary full" id="btnRestorePack" style="margin-bottom:8px;">☁️ Восстановить 50 лучших анимаций с сервера</button>
-        <div id="restorePackStatus" class="muted" style="margin-bottom:8px;">Если вставил новую чистую флешку — нажми кнопку выше, и все 50 отборных анимаций загрузятся сами!</div>
+        <button class="btn primary full" id="btnRestorePack" style="margin-bottom:8px;">☁️ Восстановить 200 лучших анимаций с сервера</button>
+        <div id="restorePackStatus" class="muted" style="margin-bottom:8px;">Если вставил новую чистую флешку — нажми кнопку выше, и все 200 отборных анимаций загрузятся сами!</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
           <button class="btn sm primary" id="btnSdRefresh">🔄 Обновить</button>
           <button class="btn sm" id="btnSdAll">📂 Все файлы</button>
@@ -2046,10 +2048,10 @@
       const cObj = getSelectedCity();
       const wq = st === 8 ? `&lat=${cObj.lat}&lon=${cObj.lon}` : '';
       if (st === 8) pushPhoneWeatherToScreen();
-      if (localOnline) sdApi('GET', `/clock?style=${st}&ts=${ts}${wq}`, '__onSdPlayed');
+      if (localOnline) sdApi('GET', `/clock?style=${st}&hc=0&mc=0&ts=${ts}${wq}`, '__onSdPlayed');
       else {
         const clk = bleRemoteConnected ? getBleClockPayload() : { clock_ts: ts, tz_sec: -new Date().getTimezoneOffset() * 60 };
-        sendCloud(Object.assign({ mode: 'clock', clock_style: st, lat: cObj.lat, lon: cObj.lon, pwr: true }, clk));
+        sendCloud(Object.assign({ mode: 'clock', clock_style: st, hc: '0', mc: '0', lat: cObj.lat, lon: cObj.lon, pwr: true }, clk));
       }
       updateNowPlayingBadge();
       appLog('CLOCK', `style=${st} (${btn.textContent.trim()})`);
@@ -3041,24 +3043,42 @@
     }
   };
 
-  // Clock & Text (live color & speed updates!)
+  // Clock & Text (native ESP32 v2.9.6 custom colors for ALL 9 clock styles including Clock+Weather!)
+  let clockColTimer = null;
   function applyClock() {
     eng.clockHCol = document.getElementById('colClockH').value;
     eng.clockMCol = document.getElementById('colClockM').value;
     eng.mode = 'clock';
     eng.powered = true;
-    const isDefaultCol = eng.clockHCol.toLowerCase() === '#ffffff' && eng.clockMCol.toLowerCase() === '#38bdf8';
-    if (isDefaultCol && eng.hueShift === 0 && !autoHue) {
-      cloudStreamFrames = false;
-      sendCloud({ mode: 'clock' });
+    cloudStreamFrames = false;
+    activeSdClipName = '';
+    const st = (typeof eng.clockStyle === 'number' && eng.clockStyle >= 0 && eng.clockStyle <= 8) ? eng.clockStyle : 0;
+    const hcHex = (eng.clockHCol || '#ffffff').replace('#', '').toUpperCase();
+    const mcHex = (eng.clockMCol || '#38bdf8').replace('#', '').toUpperCase();
+    const ts = Math.floor(Date.now() / 1000);
+    const cObj = getSelectedCity();
+    const wq = st === 8 ? `&lat=${cObj.lat}&lon=${cObj.lon}` : '';
+    if (localOnline) {
+      sdApi('GET', `/clock?style=${st}&hc=${hcHex}&mc=${mcHex}&ts=${ts}${wq}`, '__onSdPlayed');
     } else {
-      cloudStreamFrames = true;
+      const clk = bleRemoteConnected ? getBleClockPayload() : { clock_ts: ts, tz_sec: -new Date().getTimezoneOffset() * 60 };
+      sendCloud(Object.assign({ mode: 'clock', clock_style: st, hc: hcHex, mc: mcHex, lat: cObj.lat, lon: cObj.lon, pwr: true }, clk));
     }
     claimControl(false);
+    updateNowPlayingBadge();
+    appLog('CLOCK', `color style=${st} hc=${hcHex} mc=${mcHex}`);
   }
-  document.getElementById('btnShowClock').onclick = () => { applyClock(); vib(15); };
-  document.getElementById('colClockH').oninput = () => { if (eng.mode === 'clock') applyClock(); };
-  document.getElementById('colClockM').oninput = () => { if (eng.mode === 'clock') applyClock(); };
+  function scheduleClockColor() {
+    eng.clockHCol = document.getElementById('colClockH').value;
+    eng.clockMCol = document.getElementById('colClockM').value;
+    if (clockColTimer) clearTimeout(clockColTimer);
+    clockColTimer = setTimeout(() => { applyClock(); }, 160);
+  }
+  document.getElementById('btnShowClock').onclick = () => { if (clockColTimer) clearTimeout(clockColTimer); applyClock(); vib(15); };
+  document.getElementById('colClockH').oninput = scheduleClockColor;
+  document.getElementById('colClockM').oninput = scheduleClockColor;
+  document.getElementById('colClockH').onchange = () => { if (clockColTimer) clearTimeout(clockColTimer); applyClock(); };
+  document.getElementById('colClockM').onchange = () => { if (clockColTimer) clearTimeout(clockColTimer); applyClock(); };
 
   let scrollLetterColors = [];
   function renderLetterChips() {
@@ -3292,7 +3312,7 @@
       }
     };
   }
-  appLog('APP', 'Start PixelDeck v3.9.5');
+  appLog('APP', 'Start PixelDeck v3.9.6');
   // Auto-update ESP32 IP via Android NsdManager (mDNS) whenever router reassigns IP!
   window.__onMdnsFound = (ip, name) => {
     if (!ip) return;
@@ -3720,7 +3740,7 @@
   // ===================== CLOUD OTA & IN-APP APK SELF-UPDATER =====================
   let remoteVerInfo = null;
   let apkUpdatingNow = false;
-  const APP_CUR_VER = '3.9.5';
+  const APP_CUR_VER = '3.9.6';
 
   function isNewerVer(remoteV, localV) {
     const a = String(remoteV || '0').split('.').map(x => parseInt(x, 10) || 0);
@@ -3885,7 +3905,7 @@
       clearTimeout(tm);
       if (r.ok) espLog = await r.text();
     } catch (e) { espLog = '(ошибка /log: ' + (e.message || e) + ')'; }
-    return `=== PixelDeck Android v3.9.5 ===\nIP=${eng.wledIp} | local=${localOnline} | cloud=${cloudOnline} | ble=${bleRemoteConnected} | active=${activeSdClipName}\n\n--- APP LOG (${appLogs.length}) ---\n` +
+    return `=== PixelDeck Android v3.9.6 ===\nIP=${eng.wledIp} | local=${localOnline} | cloud=${cloudOnline} | ble=${bleRemoteConnected} | active=${activeSdClipName}\n\n--- APP LOG (${appLogs.length}) ---\n` +
       appLogs.join('\n') + `\n\n--- ESP32 LOG ---\n` + espLog;
   }
 
@@ -4050,7 +4070,11 @@
         bleObj = { pl_next: true };
       } else if (path.startsWith('/clock?style=')) {
         const clk = getBleClockPayload();
+        const mHc = path.match(/hc=([0-9a-fA-F]{1,6})/);
+        const mMc = path.match(/mc=([0-9a-fA-F]{1,6})/);
         bleObj = Object.assign({ mode: 'clock', clock_style: parseInt(path.split('style=')[1]) || 0, pwr: true }, clk);
+        if (mHc) bleObj.hc = mHc[1];
+        if (mMc) bleObj.mc = mMc[1];
       } else if (path.startsWith('/weather')) {
         bleObj = { mode: 'weather', pwr: true };
         pushPhoneWeatherToScreen({ mode: 'weather', pwr: true });
@@ -4155,6 +4179,53 @@
     } catch (_) {}
   }
 
+  let sdCatFilter = 'Все';
+  const SD_CAT_ORDER = [
+    '3D и Туннели', 'Уют', 'Магия', 'Космос', 'Киберпанк',
+    'Природа', 'Животные', 'Праздник', 'Авто и Спорт',
+    'Тренды', 'Персонажи', 'Эмодзи', 'Игры'
+  ];
+  const SD_CAT_ICONS = {
+    'Все': '✨', '3D и Туннели': '🌀', 'Уют': '🔥', 'Магия': '🪄',
+    'Космос': '🌌', 'Киберпанк': '⚡', 'Природа': '🌿', 'Животные': '🦊',
+    'Праздник': '🎄', 'Авто и Спорт': '🏎️', 'Тренды': '🚀',
+    'Персонажи': '🦸', 'Эмодзи': '😂', 'Игры': '🎮'
+  };
+  function renderSdCatChips(stdClips) {
+    const box = document.getElementById('sdCatChips');
+    if (!box) return;
+    if (sdFilter === 'mine' || !stdClips.length) {
+      box.classList.add('hidden');
+      return;
+    }
+    box.classList.remove('hidden');
+    const metaMap = window.SD_STD_META || {};
+    const counts = {};
+    stdClips.forEach(c => {
+      const cat = (metaMap[c.name] && metaMap[c.name].c) || 'Другое';
+      counts[cat] = (counts[cat] || 0) + 1;
+    });
+    const ordered = ['Все', ...SD_CAT_ORDER.filter(c => counts[c] > 0)];
+    Object.keys(counts).forEach(c => { if (!ordered.includes(c)) ordered.push(c); });
+    if (sdCatFilter !== 'Все' && !counts[sdCatFilter]) sdCatFilter = 'Все';
+    box.innerHTML = '';
+    ordered.forEach(cat => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip' + (sdCatFilter === cat ? ' active' : '');
+      const cnt = cat === 'Все' ? stdClips.length : counts[cat];
+      btn.textContent = `${SD_CAT_ICONS[cat] || '🎬'} ${cat} (${cnt})`;
+      btn.onclick = () => {
+        if (sdCatFilter === cat) return;
+        sdCatFilter = cat;
+        lastRenderedSig = '';
+        if (lastSdListJson) window.__onSdList(lastSdListJson);
+        vib(8);
+      };
+      box.appendChild(btn);
+    });
+  }
+
   window.__onSdList = (jsonStr, fromMqtt) => {
     sdListBusy = false;
     try {
@@ -4192,13 +4263,20 @@
       const userClips = allClips.filter(c => !/^\d{2,3}_/.test(c.name));
       sum.innerHTML = `✅ Карта: <b>${(total/1024).toFixed(1)} ГБ</b> • Занято: <b>${used} МБ</b> (${pct}%)<br>📦 Встроенных: <b>${stdClips.length}</b> • ⭐ Моих: <b style="color:#4ade80">${userClips.length}</b>`;
       bar.style.width = pct + '%';
-      const clips = sdFilter === 'mine' ? userClips : stdClips;
+      const rawClips = sdFilter === 'mine' ? userClips : stdClips;
+      const metaMapForCat = window.SD_STD_META || {};
+      renderSdCatChips(stdClips);
+      const clips = (sdFilter === 'mine' || sdCatFilter === 'Все')
+        ? rawClips
+        : rawClips.filter(c => ((metaMapForCat[c.name] && metaMapForCat[c.name].c) || 'Другое') === sdCatFilter);
       const catCount = Object.keys(window.SD_STD_THUMBS || {}).length;
       const stdSubBtn = document.querySelector('#subPresets button[data-sub="sd-std"]');
       if (stdSubBtn) stdSubBtn.textContent = stdClips.length > 0 ? `Сцены (${stdClips.length})` : 'Сцены';
       if (listTitle) {
         if (sdFilter === 'mine') {
           listTitle.textContent = `⭐ Мои загруженные (${userClips.length})`;
+        } else if (sdCatFilter !== 'Все') {
+          listTitle.textContent = `${SD_CAT_ICONS[sdCatFilter] || '🎬'} ${sdCatFilter} (${clips.length})`;
         } else if (catCount > stdClips.length && stdClips.length > 0) {
           listTitle.textContent = localOnline
             ? `📦 На флешке (${stdClips.length} из ${catCount})`
@@ -4208,7 +4286,7 @@
         }
       }
       // If exact same list/filter/mode is already rendered, ONLY update active highlight (0 flicker, 0 scroll jump!)
-      const sig = sdFilter + '|' + (sdSelectMode ? '1' : '0') + '|' + clips.map(c => c.name).sort().join(',');
+      const sig = sdFilter + '|' + sdCatFilter + '|' + (sdSelectMode ? '1' : '0') + '|' + clips.map(c => c.name).sort().join(',');
       if (sig === lastRenderedSig && list.children.length > 0) {
         highlightActiveCard(d.active || activeSdClipName);
         return;
@@ -4224,7 +4302,19 @@
         const stdMap = window.SD_STD_THUMBS || {};
         const metaMap = window.SD_STD_META || {};
         const frag = document.createDocumentFragment();
-        clips.sort((a, b) => a.name.localeCompare(b.name)).forEach(c => {
+        const catRank = (name) => {
+          const ct = (metaMap[name] && metaMap[name].c) || '';
+          const idx = SD_CAT_ORDER.indexOf(ct);
+          return idx >= 0 ? idx : 99;
+        };
+        const sortedClips = [...clips].sort((a, b) => {
+          if (sdFilter !== 'mine') {
+            const ra = catRank(a.name), rb = catRank(b.name);
+            if (ra !== rb) return ra - rb;
+          }
+          return a.name.localeCompare(b.name);
+        });
+        sortedClips.forEach(c => {
           const card = document.createElement('div');
           card.dataset.clip = c.name;
           const active = (d.active || activeSdClipName) === c.name;
@@ -4235,10 +4325,10 @@
           const tw = document.createElement('div');
           tw.className = 'sd-thumb-wrap';
           const savedThumb = localStorage.getItem('pd_sd_thumb_' + c.name);
-          if (savedThumb) {
-            const imEl = document.createElement('img'); imEl.src = savedThumb; tw.appendChild(imEl);
-          } else if (stdMap[c.name]) {
+          if (stdMap[c.name]) {
             tw.appendChild(rgbBytesToCanvas(b64ToRgbBytes(stdMap[c.name])));
+          } else if (savedThumb) {
+            const imEl = document.createElement('img'); imEl.src = savedThumb; tw.appendChild(imEl);
           } else {
             const ph = document.createElement('div');
             ph.style.cssText = 'font-size:22px;opacity:0.5;';
@@ -4400,8 +4490,8 @@
   let sdExistingNames = new Set();
   function mergeCachedRemoteThumbs() {
     try {
-      const rt = JSON.parse(localStorage.getItem('pd_remote_thumbs_v1') || 'null');
-      const rm = JSON.parse(localStorage.getItem('pd_remote_meta_v1') || 'null');
+      const rt = JSON.parse(localStorage.getItem('pd_remote_thumbs_v2') || 'null');
+      const rm = JSON.parse(localStorage.getItem('pd_remote_meta_v2') || 'null');
       if (rt) window.SD_STD_THUMBS = Object.assign({}, window.SD_STD_THUMBS || {}, rt);
       if (rm) window.SD_STD_META = Object.assign({}, window.SD_STD_META || {}, rm);
     } catch (_) {}
@@ -4435,11 +4525,11 @@
       (new Function('window', code))(sandbox);
       if (sandbox.SD_STD_THUMBS) {
         window.SD_STD_THUMBS = Object.assign({}, window.SD_STD_THUMBS || {}, sandbox.SD_STD_THUMBS);
-        try { localStorage.setItem('pd_remote_thumbs_v1', JSON.stringify(sandbox.SD_STD_THUMBS)); } catch (_) {}
+        try { localStorage.setItem('pd_remote_thumbs_v2', JSON.stringify(sandbox.SD_STD_THUMBS)); } catch (_) {}
       }
       if (sandbox.SD_STD_META) {
         window.SD_STD_META = Object.assign({}, window.SD_STD_META || {}, sandbox.SD_STD_META);
-        try { localStorage.setItem('pd_remote_meta_v1', JSON.stringify(sandbox.SD_STD_META)); } catch (_) {}
+        try { localStorage.setItem('pd_remote_meta_v2', JSON.stringify(sandbox.SD_STD_META)); } catch (_) {}
       }
       // Keep tab button matched to ACTUAL clips on the SD card (never mismatch catalog vs SD!)
       checkMissingServerScenes();
