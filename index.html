@@ -47,11 +47,9 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
-    margin: 0; padding: 0; width: 100%; max-width: 100%; overflow-x: hidden;
-    background: var(--bg); color: var(--text);
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, Roboto, sans-serif;
-    overscroll-behavior: none; overscroll-behavior-x: none; touch-action: pan-y;
-    -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
   .hidden { display: none !important; }
@@ -356,7 +354,7 @@
 <!-- MAIN APP -->
 <div id="app" class="hidden">
   <div class="topbar">
-    <div class="brand">PixelDeck <span style="font-size:11px;color:var(--accent);font-weight:600;">3.9.4</span></div>
+    <div class="brand">PixelDeck <span style="font-size:11px;color:var(--accent);font-weight:600;">3.9.5</span></div>
     <div class="top-right">
       <div class="status-pill" id="btnCheckWled" style="cursor:pointer;max-width:215px;">
         <div class="dot" id="wledDot"></div>
@@ -3294,7 +3292,7 @@
       }
     };
   }
-  appLog('APP', 'Start PixelDeck v3.9.4');
+  appLog('APP', 'Start PixelDeck v3.9.5');
   // Auto-update ESP32 IP via Android NsdManager (mDNS) whenever router reassigns IP!
   window.__onMdnsFound = (ip, name) => {
     if (!ip) return;
@@ -3722,7 +3720,7 @@
   // ===================== CLOUD OTA & IN-APP APK SELF-UPDATER =====================
   let remoteVerInfo = null;
   let apkUpdatingNow = false;
-  const APP_CUR_VER = '3.9.4';
+  const APP_CUR_VER = '3.9.5';
 
   function isNewerVer(remoteV, localV) {
     const a = String(remoteV || '0').split('.').map(x => parseInt(x, 10) || 0);
@@ -3887,7 +3885,7 @@
       clearTimeout(tm);
       if (r.ok) espLog = await r.text();
     } catch (e) { espLog = '(ошибка /log: ' + (e.message || e) + ')'; }
-    return `=== PixelDeck Android v3.9.4 ===\nIP=${eng.wledIp} | local=${localOnline} | cloud=${cloudOnline} | ble=${bleRemoteConnected} | active=${activeSdClipName}\n\n--- APP LOG (${appLogs.length}) ---\n` +
+    return `=== PixelDeck Android v3.9.5 ===\nIP=${eng.wledIp} | local=${localOnline} | cloud=${cloudOnline} | ble=${bleRemoteConnected} | active=${activeSdClipName}\n\n--- APP LOG (${appLogs.length}) ---\n` +
       appLogs.join('\n') + `\n\n--- ESP32 LOG ---\n` + espLog;
   }
 
