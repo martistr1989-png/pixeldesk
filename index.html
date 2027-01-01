@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover" />
 <title>PixelDeck Studio</title>
 <style>
   :root {
@@ -47,9 +47,11 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
-    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    margin: 0; padding: 0; width: 100%; max-width: 100%; overflow-x: hidden;
+    background: var(--bg); color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, Roboto, sans-serif;
-    overscroll-behavior: none; -webkit-font-smoothing: antialiased;
+    overscroll-behavior: none; overscroll-behavior-x: none; touch-action: pan-y;
+    -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
   .hidden { display: none !important; }
@@ -98,7 +100,7 @@
   .btn.full { width: 100%; }
 
   /* App shell */
-  #app { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 120px; }
+  #app { display: flex; flex-direction: column; min-height: 100vh; width: 100%; max-width: 100%; overflow-x: clip; padding-bottom: 120px; }
   .topbar {
     position: sticky; top: 0; z-index: 25; background: var(--glass);
     backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
@@ -170,7 +172,7 @@
     border: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer;
   }
   .chip.active { background: var(--accent); color: #fff; border-color: transparent; }
-  .anim-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .anim-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .anim-btn {
     background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 11px;
     color: var(--text); text-align: left; display: flex; align-items: center; gap: 8px; cursor: pointer;
@@ -181,7 +183,7 @@
   .anim-tag { font-size: 10px; color: var(--accent); }
 
   /* Games Grid + Tactile Thumbstick */
-  .game-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 10px; }
+  .game-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 10px; }
   .game-btn {
     background: var(--card2); border: 1px solid var(--border); border-radius: 14px;
     padding: 10px 6px; color: var(--text); font-size: 12px; font-weight: 600;
@@ -231,8 +233,9 @@
   .nav button.active { color: var(--accent); background: var(--accent-soft); }
 
   /* Clean 3-column Apple Bento Scene Grid (translucent glass frames) */
-  .sd-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+  .sd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; width: 100%; }
   .sd-card {
+    min-width: 0; max-width: 100%; overflow: hidden;
     background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.07);
     backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     border-radius: 18px; padding: 5px; display: flex; flex-direction: column; gap: 5px; position: relative;
@@ -353,7 +356,7 @@
 <!-- MAIN APP -->
 <div id="app" class="hidden">
   <div class="topbar">
-    <div class="brand">PixelDeck <span style="font-size:11px;color:var(--accent);font-weight:600;">3.9.3</span></div>
+    <div class="brand">PixelDeck <span style="font-size:11px;color:var(--accent);font-weight:600;">3.9.4</span></div>
     <div class="top-right">
       <div class="status-pill" id="btnCheckWled" style="cursor:pointer;max-width:215px;">
         <div class="dot" id="wledDot"></div>
@@ -3291,7 +3294,7 @@
       }
     };
   }
-  appLog('APP', 'Start PixelDeck v3.9.3');
+  appLog('APP', 'Start PixelDeck v3.9.4');
   // Auto-update ESP32 IP via Android NsdManager (mDNS) whenever router reassigns IP!
   window.__onMdnsFound = (ip, name) => {
     if (!ip) return;
@@ -3719,7 +3722,7 @@
   // ===================== CLOUD OTA & IN-APP APK SELF-UPDATER =====================
   let remoteVerInfo = null;
   let apkUpdatingNow = false;
-  const APP_CUR_VER = '3.9.3';
+  const APP_CUR_VER = '3.9.4';
 
   function isNewerVer(remoteV, localV) {
     const a = String(remoteV || '0').split('.').map(x => parseInt(x, 10) || 0);
@@ -3884,7 +3887,7 @@
       clearTimeout(tm);
       if (r.ok) espLog = await r.text();
     } catch (e) { espLog = '(ошибка /log: ' + (e.message || e) + ')'; }
-    return `=== PixelDeck Android v3.9.3 ===\nIP=${eng.wledIp} | local=${localOnline} | cloud=${cloudOnline} | ble=${bleRemoteConnected} | active=${activeSdClipName}\n\n--- APP LOG (${appLogs.length}) ---\n` +
+    return `=== PixelDeck Android v3.9.4 ===\nIP=${eng.wledIp} | local=${localOnline} | cloud=${cloudOnline} | ble=${bleRemoteConnected} | active=${activeSdClipName}\n\n--- APP LOG (${appLogs.length}) ---\n` +
       appLogs.join('\n') + `\n\n--- ESP32 LOG ---\n` + espLog;
   }
 
